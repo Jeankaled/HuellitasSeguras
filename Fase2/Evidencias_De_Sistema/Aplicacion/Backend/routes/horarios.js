@@ -106,23 +106,31 @@ router.put('/reservar/:id', async (req, res) => {
             return res.status(400).json({ error: "Debes indicar la postulación asociada." });
         }
 
-        // Verificar que el bloque siga disponible
+        const postulacionRes = await db.query(
+            'SELECT id, refugio_id FROM Postulaciones WHERE id = $1 AND adoptante_id = $2',
+            [postulacion_id, req.usuario.id]
+        );
+
+        if (postulacionRes.rowCount === 0) {
+            return res.status(404).json({ error: "Postulación no encontrada o no te pertenece." });
+        }
+
+        const refugioPostulacion = postulacionRes.rows[0].refugio_id;
+
         const horarioRes = await db.query(
-            'SELECT * FROM Horarios_Entrevista WHERE id = $1 AND disponible = TRUE',
-            [id]
+            'SELECT * FROM Horarios_Entrevista WHERE id = $1 AND refugio_id = $2 AND disponible = TRUE',
+            [id, refugioPostulacion]
         );
 
         if (horarioRes.rowCount === 0) {
-            return res.status(400).json({ error: "Este horario ya no está disponible." });
+            return res.status(400).json({ error: "Este horario ya no está disponible o no pertenece a la fundación." });
         }
 
-        // Si el adoptante ya tenía otro horario reservado para esta postulación, se libera
         await db.query(
             'UPDATE Horarios_Entrevista SET disponible = TRUE, postulacion_id = NULL WHERE postulacion_id = $1',
             [postulacion_id]
         );
 
-        // Reservar el nuevo horario
         const reservado = await db.query(
             `UPDATE Horarios_Entrevista
              SET disponible = FALSE, postulacion_id = $1
@@ -131,9 +139,16 @@ router.put('/reservar/:id', async (req, res) => {
             [postulacion_id, id]
         );
 
+        const citaConfirmada = reservado.rows[0];
+
+        await db.query(
+            'INSERT INTO Historial_Postulaciones (postulacion_id, accion, detalle) VALUES ($1, $2, $3)',
+            [postulacion_id, 'Entrevista agendada', `El adoptante reservó videollamada para el ${citaConfirmada.fecha} a las ${citaConfirmada.hora}.`]
+        );
+
         res.json({
             mensaje: "Entrevista agendada con éxito",
-            datos: reservado.rows[0]
+            datos: citaConfirmada
         });
     } catch (error) {
         console.error("Error al reservar horario:", error);
