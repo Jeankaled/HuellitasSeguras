@@ -40,18 +40,22 @@ router.post('/', async (req, res) => {
     }
 });
 
-
 router.get('/fundacion/:fundacionId', async (req, res) => {
     try {
         const { fundacionId } = req.params;
 
         if (req.usuario.rol === 'Adoptante') {
+            const postulacionIdNum = Number.isFinite(Number(req.query.postulacionId))
+                ? Number(req.query.postulacionId)
+                : null;
+
             const resultado = await db.query(
-                `SELECT id, refugio_id, fecha, hora, disponible, link_videollamada
+                `SELECT id, refugio_id, fecha, hora, disponible, link_videollamada, postulacion_id
                  FROM Horarios_Entrevista
-                 WHERE refugio_id = $1 AND disponible = TRUE
+                 WHERE refugio_id = $1
+                   AND (disponible = TRUE OR ($2::int IS NOT NULL AND postulacion_id = $2::int))
                  ORDER BY fecha ASC, hora ASC`,
-                [fundacionId]
+                [fundacionId, postulacionIdNum]
             );
             return res.json({
                 mensaje: "Horarios disponibles obtenidos",
@@ -86,6 +90,54 @@ router.get('/fundacion/:fundacionId', async (req, res) => {
     } catch (error) {
         console.error("Error al obtener horarios:", error);
         res.status(500).json({ error: "Error interno al consultar horarios" });
+    }
+});
+
+router.put('/reservar/:id', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { postulacion_id } = req.body;
+
+        if (req.usuario.rol !== 'Adoptante') {
+            return res.status(403).json({ error: "Solo los adoptantes pueden reservar horarios." });
+        }
+
+        if (!postulacion_id) {
+            return res.status(400).json({ error: "Debes indicar la postulación asociada." });
+        }
+
+        // Verificar que el bloque siga disponible
+        const horarioRes = await db.query(
+            'SELECT * FROM Horarios_Entrevista WHERE id = $1 AND disponible = TRUE',
+            [id]
+        );
+
+        if (horarioRes.rowCount === 0) {
+            return res.status(400).json({ error: "Este horario ya no está disponible." });
+        }
+
+        // Si el adoptante ya tenía otro horario reservado para esta postulación, se libera
+        await db.query(
+            'UPDATE Horarios_Entrevista SET disponible = TRUE, postulacion_id = NULL WHERE postulacion_id = $1',
+            [postulacion_id]
+        );
+
+        // Reservar el nuevo horario
+        const reservado = await db.query(
+            `UPDATE Horarios_Entrevista
+             SET disponible = FALSE, postulacion_id = $1
+             WHERE id = $2
+             RETURNING *`,
+            [postulacion_id, id]
+        );
+
+        res.json({
+            mensaje: "Entrevista agendada con éxito",
+            datos: reservado.rows[0]
+        });
+    } catch (error) {
+        console.error("Error al reservar horario:", error);
+        res.status(500).json({ error: "Error interno al reservar horario" });
     }
 });
 
