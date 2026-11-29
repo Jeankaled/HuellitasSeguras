@@ -773,9 +773,35 @@ if (loading) return <div className="min-h-screen flex items-center justify-cente
 
                 <div className="rounded-4xl p-6 flex justify-between items-center mb-8 bg-opacity-10 border" style={{ backgroundColor: `${tema.secundario}20`, borderColor: `${tema.secundario}40` }}>
                   <div className="flex items-center gap-5">
-                    <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center text-2xl font-bold shadow-sm" style={{ color: tema.principal }}>
-                      {(seleccionado?.nombre_adoptante || seleccionado?.nombre_completo) ? (seleccionado.nombre_adoptante || seleccionado.nombre_completo).charAt(0).toUpperCase() : '?'}
-                    </div>
+                    {(() => {
+                      const fotoPerfil =
+                        seleccionado?.foto_perfil ||
+                        seleccionado?.foto_adoptante ||
+                        seleccionado?.avatar ||
+                        seleccionado?.foto_url ||
+                        seleccionado?.foto;
+
+                      const inicial = (seleccionado?.nombre_adoptante || seleccionado?.nombre_completo)
+                        ? (seleccionado.nombre_adoptante || seleccionado.nombre_completo).charAt(0).toUpperCase()
+                        : '?';
+
+                      return (
+                        <div
+                          className="w-16 h-16 bg-white rounded-full flex items-center justify-center text-2xl font-bold shadow-sm overflow-hidden shrink-0"
+                          style={{ color: tema.principal }}
+                        >
+                          {fotoPerfil ? (
+                            <img
+                              src={obtenerUrlImagen(fotoPerfil)}
+                              alt={seleccionado?.nombre_adoptante || 'Postulante'}
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            inicial
+                          )}
+                        </div>
+                      );
+                    })()}
                     <div>
                       <h2 className="text-2xl font-extrabold text-slate-800">{seleccionado?.nombre_adoptante || seleccionado?.nombre_completo || 'Sin Nombre'}</h2>
                       <p className="font-medium mt-1" style={{ color: tema.secundario }}>RUT: {seleccionado?.rut || seleccionado?.rut_adoptante || seleccionado?.rut_persona || 'Sin RUT'}</p>
@@ -786,43 +812,160 @@ if (loading) return <div className="min-h-screen flex items-center justify-cente
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-4 mb-8">
-                  {[1, 2, 3].map((num) => (
-                    <div key={num} className="h-32 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center transition cursor-pointer hover:opacity-80" style={{ borderColor: `${tema.principal}50`, backgroundColor: `${tema.principal}10`, color: tema.principal }}>
-                      <svg className="w-8 h-8 mb-2 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
-                      <span className="text-xs font-bold">Ver Foto {num}</span>
-                    </div>
-                  ))}
-                </div>
-<div className="mb-auto">
-                  <h3 className="font-extrabold text-slate-700 text-lg mb-4 flex items-center gap-2">
-                    <svg className="w-5 h-5" style={{ color: tema.secundario }} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                    Documentación Legal
+                {/* FOTOS DEL HOGAR - FASE 2 */}
+                <div className="mb-8">
+                  <h3 className="font-extrabold text-slate-700 text-sm mb-3 flex items-center gap-2">
+                  Fotos del Hogar
                   </h3>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div className="bg-slate-50 rounded-2xl p-4 flex items-center justify-between border border-slate-100">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm" style={{ color: tema.secundario }}>
-                          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path></svg>
+                  {(() => {
+                    const origenFotos = seleccionado?.foto_domicilio_url || seleccionado?.fotos_hogar;
+                    let fotosCasa;
+
+                    if (Array.isArray(origenFotos)) {
+                      fotosCasa = origenFotos;
+                    } else if (typeof origenFotos === 'string' && origenFotos.trim() !== '') {
+                      try {
+                        const parsed = JSON.parse(origenFotos);
+                        fotosCasa = Array.isArray(parsed) ? parsed : [origenFotos];
+                      } catch {
+                        fotosCasa = origenFotos.split(',').map(f => f.trim()).filter(Boolean);
+                      }
+                    } else {
+                      fotosCasa = [
+                        seleccionado?.foto_casa_1,
+                        seleccionado?.foto_casa_2,
+                        seleccionado?.foto_casa_3
+                      ].filter(Boolean);
+                    }
+
+                    if (fotosCasa.length === 0) {
+                      return (
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                          {[1, 2, 3].map((num) => (
+                            <div
+                              key={num}
+                              className="h-32 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center opacity-70"
+                              style={{ borderColor: `${tema.principal}40`, backgroundColor: `${tema.principal}08`, color: tema.principal }}
+                            >
+                              <svg className="w-7 h-7 mb-1.5 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
+                              </svg>
+                              <span className="text-xs font-bold">Sin foto {num}</span>
+                            </div>
+                          ))}
                         </div>
-                        <div>
-                          <p className="text-sm font-bold text-slate-700">Comprobante Ingresos.pdf</p>
-                          <p className="text-xs text-slate-400 mt-0.5">Verificado automáticamente</p>
-                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        {fotosCasa.map((foto, index) => {
+                          const url = typeof obtenerUrlImagen === 'function' ? obtenerUrlImagen(foto) : foto;
+                          return (
+                            <a
+                              key={index}
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group relative h-32 rounded-2xl overflow-hidden border-2 shadow-sm hover:shadow-md transition block"
+                              style={{ borderColor: `${tema.principal}40` }}
+                              title="Clic para ver en tamaño completo"
+                            >
+                              <img
+                                src={url}
+                                alt={`Foto del hogar ${index + 1}`}
+                                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                              />
+                            </a>
+                          );
+                        })}
                       </div>
-                      <button className="text-slate-600 bg-white px-4 py-1.5 rounded-lg text-xs font-bold border border-slate-200 hover:bg-slate-100 transition">Revisar</button>
-                    </div>
-                    <div className="bg-green-50 rounded-2xl p-4 flex items-center gap-3 border border-green-100">
-                      <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-green-500 shadow-sm">
-                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold text-slate-700">Firma Electrónica</p>
-                        <p className="text-xs text-green-600 mt-0.5">Términos aceptados</p>
-                      </div>
-                    </div>
-                  </div>
+                    );
+                  })()}
                 </div>
+
+                {(() => {
+                  const rutaIngresos =
+                    seleccionado?.comprobante_ingresos_url ||
+                    seleccionado?.documentos?.sueldo;
+
+                  const urlIngresos = rutaIngresos
+                    ? (/^https?:\/\//i.test(rutaIngresos)
+                        ? rutaIngresos
+                        : typeof obtenerUrlImagen === 'function'
+                          ? obtenerUrlImagen(rutaIngresos)
+                          : rutaIngresos)
+                    : null;
+
+                  const esPdf = urlIngresos ? /\.pdf(\?|$)/i.test(urlIngresos) : false;
+
+                  return (
+                    <div className="mb-auto">
+                      <h3 className="font-extrabold text-slate-700 text-lg mb-4 flex items-center gap-2">
+                        <svg className="w-5 h-5" style={{ color: tema.secundario }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                        </svg>
+                        Documentación Legal
+                      </h3>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="bg-slate-50 rounded-2xl p-4 flex items-center justify-between gap-3 border border-slate-100">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div
+                              className="w-10 h-10 bg-white rounded-xl flex items-center justify-center shadow-sm shrink-0"
+                              style={{ color: tema.secundario }}
+                            >
+                              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"></path>
+                              </svg>
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-bold text-slate-700 truncate">
+                                {urlIngresos
+                                  ? `Comprobante Ingresos (${esPdf ? 'PDF' : 'Imagen'})`
+                                  : 'Comprobante de Ingresos'}
+                              </p>
+                              <p className={`text-xs mt-0.5 ${urlIngresos ? 'text-emerald-600 font-medium' : 'text-slate-400'}`}>
+                                {urlIngresos ? 'Archivo adjuntado' : 'Aún no cargado'}
+                              </p>
+                            </div>
+                          </div>
+
+                          {urlIngresos ? (
+                            <a
+                              href={urlIngresos}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-slate-700 bg-white px-4 py-1.5 rounded-lg text-xs font-bold border border-slate-200 hover:bg-slate-100 transition shrink-0"
+                            >
+                              Revisar ↗
+                            </a>
+                          ) : (
+                            <span className="text-slate-400 bg-slate-100 px-3 py-1.5 rounded-lg text-xs font-bold border border-slate-200 shrink-0 cursor-not-allowed">
+                              Pendiente
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="bg-green-50 rounded-2xl p-4 flex items-center gap-3 border border-green-100">
+                          <div className="w-10 h-10 bg-white rounded-xl flex items-center justify-center text-green-500 shadow-sm shrink-0">
+                            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path>
+                            </svg>
+                          </div>
+                          <div>
+                            <p className="text-sm font-bold text-slate-700">Firma Electrónica</p>
+                            <p className="text-xs text-green-600 mt-0.5">
+                              {seleccionado?.acepta_tratamiento_datos !== false
+                                ? 'Términos aceptados'
+                                : 'Pendiente de aceptación'}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-slate-100">
                   <button 
