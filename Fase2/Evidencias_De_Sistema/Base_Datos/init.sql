@@ -51,6 +51,29 @@ CREATE TABLE Adoptantes (
   foto_perfil VARCHAR(255)
 );
 
+CREATE TABLE Postulaciones (
+  id SERIAL PRIMARY KEY,
+  adoptante_id INTEGER REFERENCES Adoptantes(id) ON DELETE CASCADE,
+  animal_id INTEGER REFERENCES Animales(id) ON DELETE CASCADE,
+  refugio_id INTEGER REFERENCES Refugios(id) ON DELETE CASCADE,
+  fecha_postulacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  estado_postulacion VARCHAR(50) DEFAULT 'En Revisión',
+  foto_cedula_url VARCHAR(255),
+  foto_domicilio_url text,
+  comprobante_ingresos_url VARCHAR(255),
+  comprobante_domicilio_url TEXT,
+  entrevista_realizada BOOLEAN DEFAULT FALSE,
+  visita_realizada BOOLEAN DEFAULT FALSE,
+  aprobacion_comite BOOLEAN DEFAULT FALSE,
+  acepta_tratamiento_datos BOOLEAN NOT NULL DEFAULT FALSE,
+  tipo_vivienda VARCHAR(100),
+  composicion_hogar VARCHAR(255),
+  otras_mascotas VARCHAR(255),
+  tiempo_solas VARCHAR(100),
+  motivacion TEXT
+);
+
+
 CREATE TABLE Fichas_Clinicas (
   id SERIAL PRIMARY KEY,
   animal_id INTEGER UNIQUE REFERENCES Animales(id) ON DELETE CASCADE,
@@ -70,34 +93,18 @@ CREATE TABLE Contratos_Adopcion (
   refugio_id INTEGER REFERENCES Refugios(id) ON DELETE CASCADE,
   animal_id INTEGER REFERENCES Animales(id) ON DELETE CASCADE,
   adoptante_id INTEGER REFERENCES Adoptantes(id) ON DELETE CASCADE,
+  postulacion_id INTEGER REFERENCES Postulaciones(id) ON DELETE SET NULL,
   fecha_firma TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   pdf_url VARCHAR(255),
+  firma_imagen_url TEXT,
   codigo_otp_firma VARCHAR(10),
   ip_firma VARCHAR(50),
+  hash_documento VARCHAR(255),
   estampa_tiempo TIMESTAMP,
   estado_firma VARCHAR(50) DEFAULT 'Pendiente'
 );
 
-CREATE TABLE Postulaciones (
-  id SERIAL PRIMARY KEY,
-  adoptante_id INTEGER REFERENCES Adoptantes(id) ON DELETE CASCADE,
-  animal_id INTEGER REFERENCES Animales(id) ON DELETE CASCADE,
-  refugio_id INTEGER REFERENCES Refugios(id) ON DELETE CASCADE,
-  fecha_postulacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  estado_postulacion VARCHAR(50) DEFAULT 'En Revisión',
-  foto_cedula_url VARCHAR(255),
-  foto_domicilio_url text,
-  comprobante_ingresos_url VARCHAR(255),
-  entrevista_realizada BOOLEAN DEFAULT FALSE,
-  visita_realizada BOOLEAN DEFAULT FALSE,
-  aprobacion_comite BOOLEAN DEFAULT FALSE,
-  acepta_tratamiento_datos BOOLEAN NOT NULL DEFAULT FALSE,
-  tipo_vivienda VARCHAR(100),
-  composicion_hogar VARCHAR(255),
-  otras_mascotas VARCHAR(255),
-  tiempo_solas VARCHAR(100),
-  motivacion TEXT
-);
+
 
 CREATE TABLE Reportes_Adoptantes (
   id SERIAL PRIMARY KEY,
