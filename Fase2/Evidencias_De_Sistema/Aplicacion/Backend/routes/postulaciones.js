@@ -50,15 +50,20 @@ router.get('/', async (req, res) => {
     try {
         if (req.usuario.rol === 'Adoptante') {
             const query = `
-                SELECT p.*, 
-                    a.nombre AS nombre_animal, 
-                    a.especie AS especie_animal, 
-                    a.foto AS foto_animal,
-                    r.nombre_organizacion AS nombre_refugio,
-                    r.telefono AS telefono_refugio
+                SELECT p.*,
+                       p.refugio_id,
+                       a.nombre AS nombre_animal,
+                       a.foto AS foto_animal,
+                       r.nombre_organizacion AS nombre_refugio,
+                       r.telefono AS telefono_refugio,
+                       h.id AS horario_id,
+                       h.fecha AS fecha_entrevista,
+                       h.hora AS hora_entrevista,
+                       h.link_videollamada
                 FROM Postulaciones p
                 LEFT JOIN Animales a ON p.animal_id = a.id
                 LEFT JOIN Refugios r ON p.refugio_id = r.id
+                LEFT JOIN Horarios_Entrevista h ON h.postulacion_id = p.id
                 WHERE p.adoptante_id = $1
                 ORDER BY p.fecha_postulacion DESC;
             `;
@@ -264,7 +269,7 @@ router.post('/:id/documentos', subirDocumentosKYC, async (req, res) => {
             `UPDATE Postulaciones 
              SET foto_cedula_url = COALESCE($1, foto_cedula_url),
                  comprobante_ingresos_url = COALESCE($2, comprobante_ingresos_url),
-                 foto_domicilio_url = COALESCE($3, foto_domicilio_url),
+                 comprobante_domicilio_url = COALESCE($3, comprobante_domicilio_url),
                  estado_postulacion = 'Revisión de Documentos'
              WHERE id = $4 AND adoptante_id = $5
              RETURNING *`,
