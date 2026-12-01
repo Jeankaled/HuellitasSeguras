@@ -70,7 +70,8 @@ CREATE TABLE Postulaciones (
   composicion_hogar VARCHAR(255),
   otras_mascotas VARCHAR(255),
   tiempo_solas VARCHAR(100),
-  motivacion TEXT
+  motivacion TEXT,
+  motivo_rechazo varchar(255)
 );
 
 
