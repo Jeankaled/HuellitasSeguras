@@ -101,7 +101,8 @@ CREATE TABLE Contratos_Adopcion (
   ip_firma VARCHAR(50),
   hash_documento VARCHAR(255),
   estampa_tiempo TIMESTAMP,
-  estado_firma VARCHAR(50) DEFAULT 'Pendiente'
+  estado_firma VARCHAR(50) DEFAULT 'Pendiente',
+  user_agent_firma TEXT
 );
 
 

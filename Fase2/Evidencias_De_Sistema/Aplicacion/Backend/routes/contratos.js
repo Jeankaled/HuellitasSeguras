@@ -4,8 +4,8 @@ const db = require('../db');
 const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
-const crypto = require('crypto');
 const nodemailer = require('nodemailer');
+const { generarContratoPDF } = require('../utils/generarContratoPDF');
 
 
 const uploadsDir = path.join(__dirname, '..', 'uploads');
@@ -39,6 +39,7 @@ const subirArchivosContrato = upload.fields([
     { name: 'pdf', maxCount: 1 }
 ]);
 
+
 const transporter = nodemailer.createTransport({
     service: 'gmail',
     auth: {
@@ -48,11 +49,18 @@ const transporter = nodemailer.createTransport({
 });
 
 function guardarFirmaBase64(dataUrl, contratoId) {
-    if (!dataUrl || typeof dataUrl !== 'string') return null;
-    if (dataUrl.startsWith('/uploads/') || dataUrl.startsWith('http')) return dataUrl;
+    if (!dataUrl || typeof dataUrl !== 'string') return { url: null, rutaFisica: null };
+
+    if (dataUrl.startsWith('/uploads/')) {
+        const rutaLocal = path.join(__dirname, '..', dataUrl.replace(/^\//, ''));
+        return { url: dataUrl, rutaFisica: fs.existsSync(rutaLocal) ? rutaLocal : null };
+    }
+    if (dataUrl.startsWith('http')) {
+        return { url: dataUrl, rutaFisica: null };
+    }
 
     const matches = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/);
-    if (!matches) return null;
+    if (!matches) return { url: null, rutaFisica: null };
 
     const extension = matches[1] === 'jpeg' ? 'jpg' : matches[1];
     const buffer = Buffer.from(matches[2], 'base64');
@@ -60,7 +68,10 @@ function guardarFirmaBase64(dataUrl, contratoId) {
     const rutaFisica = path.join(uploadsDir, nombreArchivo);
 
     fs.writeFileSync(rutaFisica, buffer);
-    return `/uploads/${nombreArchivo}`;
+    return {
+        url: `/uploads/${nombreArchivo}`,
+        rutaFisica
+    };
 }
 
 
@@ -104,7 +115,7 @@ router.get('/', async (req, res) => {
             query += ` ORDER BY c.id DESC;`;
             const resultado = await db.query(query, params);
             return res.json({
-                mensaje: "Mis contratos de adopción",
+                mensaje: 'Mis contratos de adopción',
                 cantidad: resultado.rowCount,
                 datos: resultado.rows
             });
@@ -142,13 +153,13 @@ router.get('/', async (req, res) => {
         query += ` ORDER BY c.id DESC;`;
         const resultado = await db.query(query, params);
         res.json({
-            mensaje: "Contratos del refugio obtenidos",
+            mensaje: 'Contratos del refugio obtenidos',
             cantidad: resultado.rowCount,
             datos: resultado.rows
         });
     } catch (error) {
-        console.error("Error al listar contratos:", error);
-        res.status(500).json({ error: "Error interno al consultar los contratos" });
+        console.error('Error al listar contratos:', error);
+        res.status(500).json({ error: 'Error interno al consultar los contratos' });
     }
 });
 
@@ -156,7 +167,7 @@ router.get('/postulacion/:postulacionId', async (req, res) => {
     try {
         const { postulacionId } = req.params;
         if (isNaN(postulacionId)) {
-            return res.status(400).json({ error: "ID de postulación no válido" });
+            return res.status(400).json({ error: 'ID de postulación no válido' });
         }
 
         const esAdoptante = req.usuario.rol === 'Adoptante';
@@ -186,16 +197,16 @@ router.get('/postulacion/:postulacionId', async (req, res) => {
 
         const resultado = await db.query(query, [postulacionId, idPropietario]);
         if (resultado.rowCount === 0) {
-            return res.status(404).json({ error: "Aún no existe un contrato emitido para esta postulación." });
+            return res.status(404).json({ error: 'Aún no existe un contrato emitido para esta postulación.' });
         }
 
         res.json({
-            mensaje: "Contrato obtenido con éxito",
+            mensaje: 'Contrato obtenido con éxito',
             datos: resultado.rows[0]
         });
     } catch (error) {
-        console.error("Error al consultar contrato por postulación:", error);
-        res.status(500).json({ error: "Error interno al consultar el contrato" });
+        console.error('Error al consultar contrato por postulación:', error);
+        res.status(500).json({ error: 'Error interno al consultar el contrato' });
     }
 });
 
@@ -203,7 +214,7 @@ router.get('/:id', async (req, res) => {
     try {
         const { id } = req.params;
         if (isNaN(id)) {
-            return res.status(400).json({ error: "ID de contrato no válido" });
+            return res.status(400).json({ error: 'ID de contrato no válido' });
         }
 
         const esAdoptante = req.usuario.rol === 'Adoptante';
@@ -231,16 +242,16 @@ router.get('/:id', async (req, res) => {
 
         const resultado = await db.query(query, [id, idPropietario]);
         if (resultado.rowCount === 0) {
-            return res.status(404).json({ error: "Contrato no encontrado o sin permisos para verlo" });
+            return res.status(404).json({ error: 'Contrato no encontrado o sin permisos para verlo' });
         }
 
         res.json({
-            mensaje: "Detalle de contrato obtenido",
+            mensaje: 'Detalle de contrato obtenido',
             datos: resultado.rows[0]
         });
     } catch (error) {
-        console.error("Error al obtener contrato por ID:", error);
-        res.status(500).json({ error: "Error interno al consultar el contrato" });
+        console.error('Error al obtener contrato por ID:', error);
+        res.status(500).json({ error: 'Error interno al consultar el contrato' });
     }
 });
 
@@ -248,14 +259,14 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
     try {
         if (req.usuario.rol === 'Adoptante' || !req.usuario.refugio_id) {
-            return res.status(403).json({ error: "Solo el personal de la fundación puede emitir contratos." });
+            return res.status(403).json({ error: 'Solo el personal de la fundación puede emitir contratos.' });
         }
 
         const refugio_id = req.usuario.refugio_id;
         const { postulacion_id, pdf_url } = req.body;
 
         if (!postulacion_id) {
-            return res.status(400).json({ error: "Debes indicar el ID de la postulación (postulacion_id)." });
+            return res.status(400).json({ error: 'Debes indicar el ID de la postulación (postulacion_id).' });
         }
 
         const postulacionQuery = await db.query(
@@ -268,7 +279,7 @@ router.post('/', async (req, res) => {
         );
 
         if (postulacionQuery.rowCount === 0) {
-            return res.status(404).json({ error: "Postulación no encontrada o no pertenece a tu fundación." });
+            return res.status(404).json({ error: 'Postulación no encontrada o no pertenece a tu fundación.' });
         }
 
         const postulacion = postulacionQuery.rows[0];
@@ -280,7 +291,7 @@ router.post('/', async (req, res) => {
 
         if (existente.rowCount > 0) {
             return res.status(200).json({
-                mensaje: "Esta postulación ya tiene un contrato emitido.",
+                mensaje: 'Esta postulación ya tiene un contrato emitido.',
                 datos: existente.rows[0]
             });
         }
@@ -323,16 +334,16 @@ router.post('/', async (req, res) => {
                 });
             }
         } catch (mailError) {
-            console.error("Advertencia al enviar correo de contrato:", mailError.message);
+            console.error('Advertencia al enviar correo de contrato:', mailError.message);
         }
 
         res.status(201).json({
-            mensaje: "Contrato generado y enviado al adoptante con éxito",
+            mensaje: 'Contrato generado y enviado al adoptante con éxito',
             datos: nuevoContrato.rows[0]
         });
     } catch (error) {
-        console.error("Error al crear contrato:", error);
-        res.status(500).json({ error: "Error interno al emitir el contrato" });
+        console.error('Error al crear contrato:', error);
+        res.status(500).json({ error: 'Error interno al emitir el contrato' });
     }
 });
 
@@ -340,7 +351,7 @@ router.post('/:id/solicitar-otp', async (req, res) => {
     try {
         const { id } = req.params;
         if (req.usuario.rol !== 'Adoptante') {
-            return res.status(403).json({ error: "Solo el adoptante titular puede solicitar el código OTP." });
+            return res.status(403).json({ error: 'Solo el adoptante titular puede solicitar el código OTP.' });
         }
 
         const contratoRes = await db.query(
@@ -353,11 +364,11 @@ router.post('/:id/solicitar-otp', async (req, res) => {
         );
 
         if (contratoRes.rowCount === 0) {
-            return res.status(404).json({ error: "Contrato no encontrado o no te pertenece." });
+            return res.status(404).json({ error: 'Contrato no encontrado o no te pertenece.' });
         }
 
         if (String(contratoRes.rows[0].estado_firma).toLowerCase() === 'firmado') {
-            return res.status(400).json({ error: "Este contrato ya se encuentra firmado." });
+            return res.status(400).json({ error: 'Este contrato ya se encuentra firmado.' });
         }
 
         const nuevoOtp = String(Math.floor(100000 + Math.random() * 900000));
@@ -382,79 +393,113 @@ router.post('/:id/solicitar-otp', async (req, res) => {
         }
 
         res.json({
-            mensaje: "Código OTP enviado a tu correo electrónico registrado.",
+            mensaje: 'Código OTP enviado a tu correo electrónico registrado.',
             ...(process.env.NODE_ENV !== 'production' ? { otp_prueba: nuevoOtp } : {})
         });
     } catch (error) {
-        console.error("Error al solicitar OTP:", error);
-        res.status(500).json({ error: "Error interno al generar el código OTP" });
+        console.error('Error al solicitar OTP:', error);
+        res.status(500).json({ error: 'Error interno al generar el código OTP' });
     }
 });
+
 
 async function procesarFirmaContrato(req, res) {
     try {
         const { id } = req.params;
         if (req.usuario.rol !== 'Adoptante') {
-            return res.status(403).json({ error: "Solo el adoptante titular puede firmar este contrato." });
+            return res.status(403).json({ error: 'Solo el adoptante titular puede firmar este contrato.' });
         }
 
         const contratoRes = await db.query(
-            `SELECT c.*, ad.rut AS rut_adoptante, ad.nombre_completo AS nombre_adoptante, a.nombre AS nombre_animal
+            `SELECT c.*,
+                    ad.rut AS rut_adoptante, ad.nombre_completo AS nombre_adoptante,
+                    ad.email AS email_adoptante, ad.telefono AS telefono_adoptante, ad.direccion AS direccion_adoptante,
+                    a.nombre AS nombre_animal, a.especie AS especie_animal, a.raza AS raza_animal,
+                    a.sexo AS sexo_animal, a.edad AS edad_animal, a.microchip AS microchip_animal,
+                    r.nombre_organizacion AS nombre_refugio, r.rut AS rut_refugio,
+                    r.direccion AS direccion_refugio, r.color_principal
              FROM Contratos_Adopcion c
              JOIN Adoptantes ad ON c.adoptante_id = ad.id
              JOIN Animales a ON c.animal_id = a.id
+             LEFT JOIN Refugios r ON c.refugio_id = r.id
              WHERE c.id = $1 AND c.adoptante_id = $2`,
             [id, req.usuario.id]
         );
 
         if (contratoRes.rowCount === 0) {
-            return res.status(404).json({ error: "Contrato no encontrado o no te pertenece." });
+            return res.status(404).json({ error: 'Contrato no encontrado o no te pertenece.' });
         }
 
         const contrato = contratoRes.rows[0];
 
         if (String(contrato.estado_firma).toLowerCase() === 'firmado') {
-            return res.status(400).json({ error: "Este contrato ya fue firmado anteriormente." });
+            return res.status(400).json({ error: 'Este contrato ya fue firmado anteriormente.' });
         }
 
-        const otpIngresado = req.body.codigo_otp || req.body.otp;
+        const otpIngresado = req.body.codigo_otp || req.body.codigo_otp_firma || req.body.otp;
         if (otpIngresado && contrato.codigo_otp_firma && String(otpIngresado).trim() !== String(contrato.codigo_otp_firma).trim()) {
-            return res.status(400).json({ error: "El código de verificación OTP ingresado es incorrecto." });
+            return res.status(400).json({ error: 'El código de verificación OTP ingresado es incorrecto.' });
         }
 
         let firmaImagenUrl = null;
+        let rutaFirmaFisica = null;
+
         if (req.files?.['firma_imagen']?.[0]) {
-            firmaImagenUrl = `/uploads/${req.files['firma_imagen'][0].filename}`;
+            const archivoFirma = req.files['firma_imagen'][0];
+            firmaImagenUrl = `/uploads/${archivoFirma.filename}`;
+            rutaFirmaFisica = path.join(uploadsDir, archivoFirma.filename);
         } else {
             const firmaRaw = req.body.firma_base64 || req.body.firma_imagen_url || req.body.firma;
-            firmaImagenUrl = guardarFirmaBase64(firmaRaw, id);
+            const guardada = guardarFirmaBase64(firmaRaw, id);
+            firmaImagenUrl = guardada.url;
+            rutaFirmaFisica = guardada.rutaFisica;
         }
 
-        const pdfFinalUrl = req.files?.['pdf']?.[0]
-            ? `/uploads/${req.files['pdf'][0].filename}`
-            : (req.body.contrato_pdf_url || req.body.pdf_url || contrato.pdf_url);
-
         if (!firmaImagenUrl && !otpIngresado) {
-            return res.status(400).json({ error: "Debes dibujar tu firma o ingresar el código OTP para firmar." });
+            return res.status(400).json({ error: 'Debes dibujar tu firma o ingresar el código OTP para firmar.' });
         }
 
         const ipFirma = (req.headers['x-forwarded-for']?.split(',')[0] || req.socket?.remoteAddress || '127.0.0.1').trim();
-        const estampaIso = new Date().toISOString();
-        const payloadIntegridad = `${contrato.id}|${contrato.refugio_id}|${contrato.animal_id}|${contrato.adoptante_id}|${contrato.rut_adoptante}|${ipFirma}|${estampaIso}|${firmaImagenUrl || otpIngresado}`;
-        const hashDocumento = crypto.createHash('sha256').update(payloadIntegridad).digest('hex');
+        const userAgent = req.headers['user-agent'] || 'No especificado';
+        const fechaFirma = new Date();
+        const otpValidado = String(otpIngresado || contrato.codigo_otp_firma || 'VALIDADO').trim();
+
+        const { pdfUrl, hashDocumento } = await generarContratoPDF({
+            contratoId: contrato.id,
+            nombreRefugio: contrato.nombre_refugio,
+            rutRefugio: contrato.rut_refugio,
+            direccionRefugio: contrato.direccion_refugio,
+            colorPrincipal: contrato.color_principal,
+            nombreAdoptante: contrato.nombre_adoptante,
+            rutAdoptante: contrato.rut_adoptante,
+            emailAdoptante: contrato.email_adoptante,
+            telefonoAdoptante: contrato.telefono_adoptante,
+            direccionAdoptante: contrato.direccion_adoptante,
+            nombreAnimal: contrato.nombre_animal,
+            especieAnimal: contrato.especie_animal,
+            razaAnimal: contrato.raza_animal,
+            sexoAnimal: contrato.sexo_animal,
+            edadAnimal: contrato.edad_animal,
+            microchipAnimal: contrato.microchip_animal,
+            codigoOtp: otpValidado,
+            ipFirma,
+            fechaFirma,
+            rutaFirmaFisica
+        });
 
         const actualizado = await db.query(
             `UPDATE Contratos_Adopcion
              SET estado_firma = 'firmado',
                  firma_imagen_url = COALESCE($1, firma_imagen_url),
-                 pdf_url = COALESCE($2, pdf_url),
+                 pdf_url = $2,
                  ip_firma = $3,
                  hash_documento = $4,
-                 fecha_firma = CURRENT_TIMESTAMP,
-                 estampa_tiempo = CURRENT_TIMESTAMP
-             WHERE id = $5
+                 user_agent_firma = $5,
+                 fecha_firma = $6,
+                 estampa_tiempo = $6
+             WHERE id = $7
              RETURNING *, pdf_url AS contrato_pdf_url`,
-            [firmaImagenUrl, pdfFinalUrl, ipFirma, hashDocumento, id]
+            [firmaImagenUrl, pdfUrl, ipFirma, hashDocumento, userAgent, fechaFirma, id]
         );
 
         await db.query(`UPDATE Animales SET estado = 'Adoptado' WHERE id = $1`, [contrato.animal_id]);
@@ -476,12 +521,15 @@ async function procesarFirmaContrato(req, res) {
         }
 
         res.json({
-            mensaje: "¡Contrato firmado con éxito! Adopción formalizada.",
+            mensaje: '¡Contrato firmado con éxito! Adopción formalizada y PDF legal generado.',
+            contrato_pdf_url: pdfUrl,
+            pdf_url: pdfUrl,
+            hash_documento: hashDocumento,
             datos: actualizado.rows[0]
         });
     } catch (error) {
-        console.error("Error al firmar contrato:", error);
-        res.status(500).json({ error: "Error interno al registrar la firma del contrato" });
+        console.error('Error al firmar contrato:', error);
+        res.status(500).json({ error: 'Error interno al registrar la firma del contrato' });
     }
 }
 
@@ -494,7 +542,7 @@ router.put('/:id', subirArchivosContrato, async (req, res) => {
         const { id } = req.params;
         const { refugio_id } = req.usuario;
         if (!refugio_id) {
-            return res.status(403).json({ error: "Sin permisos de fundación." });
+            return res.status(403).json({ error: 'Sin permisos de fundación.' });
         }
 
         const pdfSubido = req.files?.['pdf']?.[0] ? `/uploads/${req.files['pdf'][0].filename}` : null;
@@ -511,13 +559,13 @@ router.put('/:id', subirArchivosContrato, async (req, res) => {
         );
 
         if (resultado.rowCount === 0) {
-            return res.status(404).json({ error: "Contrato no encontrado o sin permisos" });
+            return res.status(404).json({ error: 'Contrato no encontrado o sin permisos' });
         }
 
-        res.json({ mensaje: "Contrato actualizado", datos: resultado.rows[0] });
+        res.json({ mensaje: 'Contrato actualizado', datos: resultado.rows[0] });
     } catch (error) {
-        console.error("Error al actualizar contrato:", error);
-        res.status(500).json({ error: "Error interno al actualizar el contrato" });
+        console.error('Error al actualizar contrato:', error);
+        res.status(500).json({ error: 'Error interno al actualizar el contrato' });
     }
 });
 
@@ -532,18 +580,18 @@ router.delete('/:id', async (req, res) => {
         );
 
         if (check.rowCount === 0) {
-            return res.status(404).json({ error: "Contrato no encontrado o sin permisos" });
+            return res.status(404).json({ error: 'Contrato no encontrado o sin permisos' });
         }
 
         if (String(check.rows[0].estado_firma).toLowerCase() === 'firmado') {
-            return res.status(400).json({ error: "Por resguardo legal (Ley 19.799), un contrato firmado no puede eliminarse." });
+            return res.status(400).json({ error: 'Por resguardo legal (Ley 19.799), un contrato firmado no puede eliminarse.' });
         }
 
         await db.query('DELETE FROM Contratos_Adopcion WHERE id = $1 AND refugio_id = $2', [id, refugio_id]);
-        res.json({ mensaje: "Borrador de contrato eliminado correctamente" });
+        res.json({ mensaje: 'Borrador de contrato eliminado correctamente' });
     } catch (error) {
-        console.error("Error al eliminar contrato:", error);
-        res.status(500).json({ error: "Error interno al eliminar el contrato" });
+        console.error('Error al eliminar contrato:', error);
+        res.status(500).json({ error: 'Error interno al eliminar el contrato' });
     }
 });
 
