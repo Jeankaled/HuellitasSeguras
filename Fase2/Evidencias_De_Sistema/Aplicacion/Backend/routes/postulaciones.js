@@ -11,9 +11,6 @@ const { crearUploader, construirUrlPublica } = require('../utils/uploadHelper');
 const upload = crearUploader((file) =>
     file.fieldname === 'fotos_hogar' ? 'hogar' : 'kyc'
 );
-const urlsFotos = req.files.map(file => construirUrlPublica('hogar', file.filename));
-
-const urlCedula = req.files?.['carnet'] ? construirUrlPublica('kyc', req.files['carnet'][0].filename) : null;
 
 
 const fileFilter = (req, file, cb) => {

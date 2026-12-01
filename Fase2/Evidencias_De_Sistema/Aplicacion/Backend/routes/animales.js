@@ -9,8 +9,6 @@ const { crearUploader, construirUrlPublica } = require('../utils/uploadHelper');
 const upload = crearUploader((file) =>
     file.fieldname === 'pdf_ficha' ? 'fichas-clinicas' : 'mascotas'
 );
-const fotoUrl = req.files?.['foto']?.[0] ? construirUrlPublica('mascotas', req.files['foto'][0].filename) : null;
-const pdfFichaUrl = req.files?.['pdf_ficha']?.[0] ? construirUrlPublica('fichas-clinicas', req.files['pdf_ficha'][0].filename) : null;
 
 
 const fileFilter = (req, file, cb) => {

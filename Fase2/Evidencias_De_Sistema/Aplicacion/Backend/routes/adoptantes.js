@@ -11,7 +11,6 @@ const { validarYFormatearRut } = require('../utils/validarRut');
 const { crearUploader, construirUrlPublica } = require('../utils/uploadHelper');
 
 const upload = crearUploader('perfiles', /jpeg|jpg|png|webp/);
-const nuevaFotoUrl = archivo ? construirUrlPublica('perfiles', archivo.filename) : null;
 
 
 
