@@ -1,43 +1,22 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const nodemailer = require('nodemailer');
 const { generarContratoPDF } = require('../utils/generarContratoPDF');
+const { crearUploader, construirUrlPublica } = require('../utils/uploadHelper');
 
+const uploadContratos = crearUploader(
+    (file) => (file.fieldname === 'firma_imagen' ? 'firmas' : 'contratos'),
+    /jpeg|jpg|png|webp|pdf/
+);
 
-const uploadsDir = path.join(__dirname, '..', 'uploads');
-if (!fs.existsSync(uploadsDir)) {
-    fs.mkdirSync(uploadsDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, 'uploads/'),
-    filename: (req, file, cb) => {
-        cb(null, `${Date.now()}-${file.fieldname}${path.extname(file.originalname)}`);
-    }
-});
-
-const fileFilter = (req, file, cb) => {
-    const tiposPermitidos = /jpeg|jpg|png|webp|pdf/;
-    const extValida = tiposPermitidos.test(path.extname(file.originalname).toLowerCase());
-    const mimeValido = tiposPermitidos.test(file.mimetype);
-    if (extValida && mimeValido) return cb(null, true);
-    cb(new Error('Formato no válido. Solo se permiten imágenes (PNG, JPG, WEBP) o PDF.'));
-};
-
-const upload = multer({
-    storage,
-    limits: { fileSize: 5 * 1024 * 1024 },
-    fileFilter
-});
-
-const subirArchivosContrato = upload.fields([
+const subirArchivosContrato = uploadContratos.fields([
     { name: 'firma_imagen', maxCount: 1 },
     { name: 'pdf', maxCount: 1 }
 ]);
+
 
 
 const transporter = nodemailer.createTransport({
@@ -62,18 +41,22 @@ function guardarFirmaBase64(dataUrl, contratoId) {
     const matches = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp);base64,(.+)$/);
     if (!matches) return { url: null, rutaFisica: null };
 
+    const dirFirmas = path.join(__dirname, '..', 'uploads', 'firmas');
+    if (!fs.existsSync(dirFirmas)) {
+        fs.mkdirSync(dirFirmas, { recursive: true });
+    }
+
     const extension = matches[1] === 'jpeg' ? 'jpg' : matches[1];
     const buffer = Buffer.from(matches[2], 'base64');
     const nombreArchivo = `firma-contrato-${contratoId}-${Date.now()}.${extension}`;
-    const rutaFisica = path.join(uploadsDir, nombreArchivo);
+    const rutaFisica = path.join(dirFirmas, nombreArchivo);
 
     fs.writeFileSync(rutaFisica, buffer);
     return {
-        url: `/uploads/${nombreArchivo}`,
+        url: `/uploads/firmas/${nombreArchivo}`,
         rutaFisica
     };
 }
-
 
 router.get('/', async (req, res) => {
     try {
@@ -104,6 +87,7 @@ router.get('/', async (req, res) => {
                 LEFT JOIN Refugios r ON c.refugio_id = r.id
                 LEFT JOIN Fichas_Clinicas fc ON fc.animal_id = a.id
                 WHERE c.adoptante_id = $1
+                  AND LOWER(c.estado_firma) IN ('enviado', 'firmado')
             `;
             const params = [req.usuario.id];
 
@@ -171,7 +155,9 @@ router.get('/postulacion/:postulacionId', async (req, res) => {
         }
 
         const esAdoptante = req.usuario.rol === 'Adoptante';
-        const filtroRol = esAdoptante ? 'c.adoptante_id = $2' : 'c.refugio_id = $2';
+        const filtroRol = esAdoptante
+            ? `c.adoptante_id = $2 AND LOWER(c.estado_firma) IN ('enviado', 'firmado')`
+            : `c.refugio_id = $2`;
         const idPropietario = esAdoptante ? req.usuario.id : req.usuario.refugio_id;
 
         const query = `
@@ -197,7 +183,7 @@ router.get('/postulacion/:postulacionId', async (req, res) => {
 
         const resultado = await db.query(query, [postulacionId, idPropietario]);
         if (resultado.rowCount === 0) {
-            return res.status(404).json({ error: 'Aún no existe un contrato emitido para esta postulación.' });
+            return res.status(404).json({ error: 'Aún no existe un contrato disponible para esta postulación.' });
         }
 
         res.json({
@@ -218,7 +204,9 @@ router.get('/:id', async (req, res) => {
         }
 
         const esAdoptante = req.usuario.rol === 'Adoptante';
-        const filtroRol = esAdoptante ? 'c.adoptante_id = $2' : 'c.refugio_id = $2';
+        const filtroRol = esAdoptante
+            ? `c.adoptante_id = $2 AND LOWER(c.estado_firma) IN ('enviado', 'firmado')`
+            : `c.refugio_id = $2`;
         const idPropietario = esAdoptante ? req.usuario.id : req.usuario.refugio_id;
 
         const query = `
@@ -259,11 +247,11 @@ router.get('/:id', async (req, res) => {
 router.post('/', async (req, res) => {
     try {
         if (req.usuario.rol === 'Adoptante' || !req.usuario.refugio_id) {
-            return res.status(403).json({ error: 'Solo el personal de la fundación puede emitir contratos.' });
+            return res.status(403).json({ error: 'Solo el personal de la fundación puede preparar contratos.' });
         }
 
         const refugio_id = req.usuario.refugio_id;
-        const { postulacion_id, pdf_url } = req.body;
+        const { postulacion_id, clausulas_personalizadas, enviar_ahora } = req.body;
 
         if (!postulacion_id) {
             return res.status(400).json({ error: 'Debes indicar el ID de la postulación (postulacion_id).' });
@@ -291,42 +279,175 @@ router.post('/', async (req, res) => {
 
         if (existente.rowCount > 0) {
             return res.status(200).json({
-                mensaje: 'Esta postulación ya tiene un contrato emitido.',
+                mensaje: 'Esta postulación ya tiene un contrato creado.',
                 datos: existente.rows[0]
             });
         }
 
-        const codigoOtp = String(Math.floor(100000 + Math.random() * 900000));
-        const pdfInicial = pdf_url || '/uploads/contrato-base-adopcion.pdf';
+        const clausulasTexto = clausulas_personalizadas
+            ? (typeof clausulas_personalizadas === 'string' ? clausulas_personalizadas : JSON.stringify(clausulas_personalizadas))
+            : null;
+
+        const estadoInicial = enviar_ahora ? 'enviado' : 'borrador';
+        const codigoOtp = enviar_ahora ? String(Math.floor(100000 + Math.random() * 900000)) : null;
 
         const nuevoContrato = await db.query(
             `INSERT INTO Contratos_Adopcion
-             (refugio_id, animal_id, adoptante_id, postulacion_id, pdf_url, codigo_otp_firma, estado_firma)
-             VALUES ($1, $2, $3, $4, $5, $6, 'enviado')
+             (refugio_id, animal_id, adoptante_id, postulacion_id, clausulas_personalizadas, codigo_otp_firma, estado_firma)
+             VALUES ($1, $2, $3, $4, $5, $6, $7)
              RETURNING *, pdf_url AS contrato_pdf_url`,
-            [refugio_id, postulacion.animal_id, postulacion.adoptante_id, postulacion_id, pdfInicial, codigoOtp]
+            [refugio_id, postulacion.animal_id, postulacion.adoptante_id, postulacion_id, clausulasTexto, codigoOtp, estadoInicial]
         );
 
-        await db.query(
-            `UPDATE Postulaciones SET estado_postulacion = 'Contrato Enviado' WHERE id = $1`,
-            [postulacion_id]
+        if (enviar_ahora) {
+            await db.query(`UPDATE Postulaciones SET estado_postulacion = 'Contrato Enviado' WHERE id = $1`, [postulacion_id]);
+            await db.query(
+                'INSERT INTO Historial_Postulaciones (postulacion_id, accion, detalle) VALUES ($1, $2, $3)',
+                [postulacion_id, 'Contrato de adopción enviado', `La fundación emitió el contrato digital para ${postulacion.nombre_animal}.`]
+            );
+        }
+
+        res.status(201).json({
+            mensaje: enviar_ahora
+                ? 'Contrato generado y enviado al adoptante con éxito'
+                : 'Borrador de contrato creado. Puedes editarlo y enviarlo cuando esté listo.',
+            datos: nuevoContrato.rows[0]
+        });
+    } catch (error) {
+        console.error('Error al crear contrato:', error);
+        res.status(500).json({ error: 'Error interno al crear el contrato' });
+    }
+});
+
+router.put('/:id', subirArchivosContrato, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { refugio_id } = req.usuario;
+        if (!refugio_id) {
+            return res.status(403).json({ error: 'Sin permisos de fundación.' });
+        }
+
+        const check = await db.query(
+            'SELECT estado_firma FROM Contratos_Adopcion WHERE id = $1 AND refugio_id = $2',
+            [id, refugio_id]
         );
 
-        await db.query(
-            'INSERT INTO Historial_Postulaciones (postulacion_id, accion, detalle) VALUES ($1, $2, $3)',
-            [postulacion_id, 'Contrato de adopción enviado', `La fundación emitió el contrato digital para ${postulacion.nombre_animal}.`]
+        if (check.rowCount === 0) {
+            return res.status(404).json({ error: 'Contrato no encontrado o sin permisos' });
+        }
+
+        const estadoActual = String(check.rows[0].estado_firma || '').toLowerCase();
+        if (estadoActual === 'enviado' || estadoActual === 'firmado') {
+            return res.status(400).json({
+                error: 'Este contrato ya fue enviado al adoptante o firmado y no puede modificarse.'
+            });
+        }
+
+        const pdfSubido = req.files?.['pdf']?.[0] ? construirUrlPublica('contratos', req.files['pdf'][0].filename) : null;
+        const pdfUrl = pdfSubido || req.body.pdf_url || req.body.contrato_pdf_url || null;
+
+        let clausulasTexto = null;
+        if (req.body.clausulas_personalizadas !== undefined) {
+            clausulasTexto = typeof req.body.clausulas_personalizadas === 'string'
+                ? req.body.clausulas_personalizadas
+                : JSON.stringify(req.body.clausulas_personalizadas);
+        }
+
+        const resultado = await db.query(
+            `UPDATE Contratos_Adopcion
+             SET clausulas_personalizadas = COALESCE($1, clausulas_personalizadas),
+                 pdf_url = COALESCE($2, pdf_url)
+             WHERE id = $3 AND refugio_id = $4
+             RETURNING *, pdf_url AS contrato_pdf_url`,
+            [clausulasTexto, pdfUrl, id, refugio_id]
         );
+
+        res.json({
+            mensaje: 'Cambios del borrador guardados correctamente',
+            datos: resultado.rows[0]
+        });
+    } catch (error) {
+        console.error('Error al editar borrador de contrato:', error);
+        res.status(500).json({ error: 'Error interno al actualizar el borrador' });
+    }
+});
+
+router.post('/:id/enviar', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { refugio_id } = req.usuario;
+        if (!refugio_id) {
+            return res.status(403).json({ error: 'Solo el personal de la fundación puede enviar contratos.' });
+        }
+
+        const contratoRes = await db.query(
+            `SELECT c.*, a.nombre AS nombre_animal, ad.email AS correo_adoptante, ad.nombre_completo AS nombre_adoptante
+             FROM Contratos_Adopcion c
+             LEFT JOIN Animales a ON c.animal_id = a.id
+             LEFT JOIN Adoptantes ad ON c.adoptante_id = ad.id
+             WHERE c.id = $1 AND c.refugio_id = $2`,
+            [id, refugio_id]
+        );
+
+        if (contratoRes.rowCount === 0) {
+            return res.status(404).json({ error: 'Contrato no encontrado o sin permisos' });
+        }
+
+        const contrato = contratoRes.rows[0];
+        const estadoActual = String(contrato.estado_firma || '').toLowerCase();
+
+        if (estadoActual === 'firmado') {
+            return res.status(400).json({ error: 'Este contrato ya fue firmado por el adoptante.' });
+        }
+        if (estadoActual === 'enviado') {
+            return res.status(400).json({ error: 'Este contrato ya fue enviado anteriormente al adoptante.' });
+        }
+
+        let clausulasFinales = contrato.clausulas_personalizadas;
+        if (req.body?.clausulas_personalizadas !== undefined) {
+            clausulasFinales = typeof req.body.clausulas_personalizadas === 'string'
+                ? req.body.clausulas_personalizadas
+                : JSON.stringify(req.body.clausulas_personalizadas);
+        }
+
+        const codigoOtp = String(Math.floor(100000 + Math.random() * 900000));
+
+        const actualizado = await db.query(
+            `UPDATE Contratos_Adopcion
+             SET estado_firma = 'enviado',
+                 codigo_otp_firma = $1,
+                 clausulas_personalizadas = $2
+             WHERE id = $3 AND refugio_id = $4
+             RETURNING *, pdf_url AS contrato_pdf_url`,
+            [codigoOtp, clausulasFinales, id, refugio_id]
+        );
+
+        if (contrato.postulacion_id) {
+            await db.query(
+                `UPDATE Postulaciones SET estado_postulacion = 'Contrato Enviado' WHERE id = $1`,
+                [contrato.postulacion_id]
+            );
+
+            await db.query(
+                'INSERT INTO Historial_Postulaciones (postulacion_id, accion, detalle) VALUES ($1, $2, $3)',
+                [
+                    contrato.postulacion_id,
+                    'Contrato definitivo enviado',
+                    `La fundación revisó y envió el contrato oficial para ${contrato.nombre_animal}.`
+                ]
+            );
+        }
 
         try {
-            if (process.env.EMAIL_USER && process.env.EMAIL_PASS && postulacion.correo_adoptante) {
+            if (process.env.EMAIL_USER && process.env.EMAIL_PASS && contrato.correo_adoptante) {
                 await transporter.sendMail({
                     from: `"Huellita Segura" <${process.env.EMAIL_USER}>`,
-                    to: postulacion.correo_adoptante,
-                    subject: `¡Tu contrato de adopción para ${postulacion.nombre_animal} está listo! 🐾`,
+                    to: contrato.correo_adoptante,
+                    subject: `¡Tu contrato de adopción para ${contrato.nombre_animal} está listo! 🐾`,
                     html: `
                         <div style="font-family: Arial, sans-serif; color: #334155;">
-                            <h2>Hola, ${postulacion.nombre_adoptante}</h2>
-                            <p>La fundación ha emitido el <strong>Contrato de Adopción Responsable</strong> para <strong>${postulacion.nombre_animal}</strong>.</p>
+                            <h2>Hola, ${contrato.nombre_adoptante}</h2>
+                            <p>La fundación ha enviado tu <strong>Contrato de Adopción Responsable</strong> para <strong>${contrato.nombre_animal}</strong>.</p>
                             <p>Tu código de verificación de firma (OTP) es: <strong style="font-size: 18px; letter-spacing: 2px;">${codigoOtp}</strong></p>
                             <p>Ingresa a tu cuenta en Huellita Segura para revisarlo y firmarlo digitalmente.</p>
                         </div>
@@ -337,13 +458,13 @@ router.post('/', async (req, res) => {
             console.error('Advertencia al enviar correo de contrato:', mailError.message);
         }
 
-        res.status(201).json({
-            mensaje: 'Contrato generado y enviado al adoptante con éxito',
-            datos: nuevoContrato.rows[0]
+        res.json({
+            mensaje: 'Contrato enviado al adoptante. Ya no admite modificaciones.',
+            datos: actualizado.rows[0]
         });
     } catch (error) {
-        console.error('Error al crear contrato:', error);
-        res.status(500).json({ error: 'Error interno al emitir el contrato' });
+        console.error('Error al enviar contrato al adoptante:', error);
+        res.status(500).json({ error: 'Error interno al enviar el contrato' });
     }
 });
 
@@ -367,7 +488,11 @@ router.post('/:id/solicitar-otp', async (req, res) => {
             return res.status(404).json({ error: 'Contrato no encontrado o no te pertenece.' });
         }
 
-        if (String(contratoRes.rows[0].estado_firma).toLowerCase() === 'firmado') {
+        const estadoActual = String(contratoRes.rows[0].estado_firma).toLowerCase();
+        if (estadoActual === 'borrador') {
+            return res.status(400).json({ error: 'Este contrato aún está siendo preparado por el refugio.' });
+        }
+        if (estadoActual === 'firmado') {
             return res.status(400).json({ error: 'Este contrato ya se encuentra firmado.' });
         }
 
@@ -375,8 +500,6 @@ router.post('/:id/solicitar-otp', async (req, res) => {
         await db.query('UPDATE Contratos_Adopcion SET codigo_otp_firma = $1 WHERE id = $2', [nuevoOtp, id]);
 
         const { email, nombre_completo, nombre_animal } = contratoRes.rows[0];
-        console.log(`[OTP Contrato #${id}] Código generado para ${email}: ${nuevoOtp}`);
-
         if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
             await transporter.sendMail({
                 from: `"Huellita Segura" <${process.env.EMAIL_USER}>`,
@@ -402,7 +525,6 @@ router.post('/:id/solicitar-otp', async (req, res) => {
     }
 });
 
-
 async function procesarFirmaContrato(req, res) {
     try {
         const { id } = req.params;
@@ -416,11 +538,13 @@ async function procesarFirmaContrato(req, res) {
                     ad.email AS email_adoptante, ad.telefono AS telefono_adoptante, ad.direccion AS direccion_adoptante,
                     a.nombre AS nombre_animal, a.especie AS especie_animal, a.raza AS raza_animal,
                     a.sexo AS sexo_animal, a.edad AS edad_animal, a.microchip AS microchip_animal,
+                    fc.esterilizado, fc.vacunas_al_dia, fc.peso_kg, fc.observaciones_medicas,
                     r.nombre_organizacion AS nombre_refugio, r.rut AS rut_refugio,
                     r.direccion AS direccion_refugio, r.color_principal
              FROM Contratos_Adopcion c
              JOIN Adoptantes ad ON c.adoptante_id = ad.id
              JOIN Animales a ON c.animal_id = a.id
+             LEFT JOIN Fichas_Clinicas fc ON fc.animal_id = a.id
              LEFT JOIN Refugios r ON c.refugio_id = r.id
              WHERE c.id = $1 AND c.adoptante_id = $2`,
             [id, req.usuario.id]
@@ -431,8 +555,12 @@ async function procesarFirmaContrato(req, res) {
         }
 
         const contrato = contratoRes.rows[0];
+        const estadoActual = String(contrato.estado_firma).toLowerCase();
 
-        if (String(contrato.estado_firma).toLowerCase() === 'firmado') {
+        if (estadoActual === 'borrador') {
+            return res.status(400).json({ error: 'Este contrato aún no ha sido enviado por la fundación.' });
+        }
+        if (estadoActual === 'firmado') {
             return res.status(400).json({ error: 'Este contrato ya fue firmado anteriormente.' });
         }
 
@@ -446,8 +574,8 @@ async function procesarFirmaContrato(req, res) {
 
         if (req.files?.['firma_imagen']?.[0]) {
             const archivoFirma = req.files['firma_imagen'][0];
-            firmaImagenUrl = `/uploads/${archivoFirma.filename}`;
-            rutaFirmaFisica = path.join(uploadsDir, archivoFirma.filename);
+            firmaImagenUrl = construirUrlPublica('firmas', archivoFirma.filename);
+            rutaFirmaFisica = archivoFirma.path;
         } else {
             const firmaRaw = req.body.firma_base64 || req.body.firma_imagen_url || req.body.firma;
             const guardada = guardarFirmaBase64(firmaRaw, id);
@@ -481,6 +609,11 @@ async function procesarFirmaContrato(req, res) {
             sexoAnimal: contrato.sexo_animal,
             edadAnimal: contrato.edad_animal,
             microchipAnimal: contrato.microchip_animal,
+            esterilizado: contrato.esterilizado,
+            vacunasAlDia: contrato.vacunas_al_dia,
+            pesoKg: contrato.peso_kg,
+            observacionesMedicas: contrato.observaciones_medicas,
+            clausulasPersonalizadas: contrato.clausulas_personalizadas,
             codigoOtp: otpValidado,
             ipFirma,
             fechaFirma,
@@ -537,38 +670,6 @@ router.put('/:id/firmar', subirArchivosContrato, procesarFirmaContrato);
 router.post('/:id/firmar', subirArchivosContrato, procesarFirmaContrato);
 
 
-router.put('/:id', subirArchivosContrato, async (req, res) => {
-    try {
-        const { id } = req.params;
-        const { refugio_id } = req.usuario;
-        if (!refugio_id) {
-            return res.status(403).json({ error: 'Sin permisos de fundación.' });
-        }
-
-        const pdfSubido = req.files?.['pdf']?.[0] ? `/uploads/${req.files['pdf'][0].filename}` : null;
-        const pdfUrl = pdfSubido || req.body.pdf_url || req.body.contrato_pdf_url || null;
-        const { estado_firma } = req.body;
-
-        const resultado = await db.query(
-            `UPDATE Contratos_Adopcion
-             SET pdf_url = COALESCE($1, pdf_url),
-                 estado_firma = COALESCE($2, estado_firma)
-             WHERE id = $3 AND refugio_id = $4
-             RETURNING *, pdf_url AS contrato_pdf_url`,
-            [pdfUrl, estado_firma || null, id, refugio_id]
-        );
-
-        if (resultado.rowCount === 0) {
-            return res.status(404).json({ error: 'Contrato no encontrado o sin permisos' });
-        }
-
-        res.json({ mensaje: 'Contrato actualizado', datos: resultado.rows[0] });
-    } catch (error) {
-        console.error('Error al actualizar contrato:', error);
-        res.status(500).json({ error: 'Error interno al actualizar el contrato' });
-    }
-});
-
 router.delete('/:id', async (req, res) => {
     try {
         const { id } = req.params;
@@ -583,8 +684,11 @@ router.delete('/:id', async (req, res) => {
             return res.status(404).json({ error: 'Contrato no encontrado o sin permisos' });
         }
 
-        if (String(check.rows[0].estado_firma).toLowerCase() === 'firmado') {
-            return res.status(400).json({ error: 'Por resguardo legal (Ley 19.799), un contrato firmado no puede eliminarse.' });
+        const estadoActual = String(check.rows[0].estado_firma).toLowerCase();
+        if (estadoActual === 'enviado' || estadoActual === 'firmado') {
+            return res.status(400).json({
+                error: 'No se puede eliminar un contrato que ya fue enviado o firmado por el adoptante.'
+            });
         }
 
         await db.query('DELETE FROM Contratos_Adopcion WHERE id = $1 AND refugio_id = $2', [id, refugio_id]);
