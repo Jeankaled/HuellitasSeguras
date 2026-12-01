@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
   ArrowLeft, 
@@ -17,8 +17,21 @@ import {
   Upload,
   X,
   Loader2,
-  Info
+  Info,
+  PenTool,
+  KeyRound,
+  RotateCcw,
+  ExternalLink
 } from 'lucide-react';
+
+// Cláusulas base en caso de que el contrato no tenga cláusulas personalizadas
+const CLAUSULAS_ESTANDAR = [
+  'Brindar alimentación adecuada, agua fresca, refugio seguro, higiene y trato digno durante toda la vida del animal.',
+  'Mantener sus controles veterinarios, vacunas, desparasitaciones y cumplir con la esterilización en caso de encontrarse pendiente.',
+  'Registrar o actualizar la inscripción del animal en el Registro Nacional de Mascotas y no abandonarlo, cederlo ni regalarlo a terceros sin previa autorización de la fundación.',
+  'Permitir el seguimiento post-adopción acordado con la fundación para velar por el bienestar de la mascota.',
+  'Aceptar que la firma electrónica simple estampada en este acto junto con la verificación OTP constituye manifestación válida de voluntad conforme a la Ley N° 19.799.'
+];
 
 // Convierte un color hex (#F472B6 o #F47) a rgba con transparencia
 const hexARgba = (hex, alpha = 1) => {
@@ -47,6 +60,21 @@ const parsearFotosHogar = (valor) => {
     }
   }
   return [];
+};
+
+const parsearClausulasContrato = (valor) => {
+  if (!valor) return CLAUSULAS_ESTANDAR;
+  if (Array.isArray(valor)) return valor.filter(Boolean);
+  if (typeof valor === 'string') {
+    try {
+      const parsed = JSON.parse(valor);
+      return Array.isArray(parsed) && parsed.length > 0 ? parsed.filter(Boolean) : CLAUSULAS_ESTANDAR;
+    } catch {
+      const lineas = valor.split('\n').map((l) => l.trim()).filter(Boolean);
+      return lineas.length > 0 ? lineas : CLAUSULAS_ESTANDAR;
+    }
+  }
+  return CLAUSULAS_ESTANDAR;
 };
 
 export default function SeguimientoPostulacion() {
@@ -84,7 +112,20 @@ export default function SeguimientoPostulacion() {
   const [modalPrivacidadAbierto, setModalPrivacidadAbierto] = useState(false);
   const [mostrarReemplazoDocs, setMostrarReemplazoDocs] = useState(false);
 
-  const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+  // Estados para Contrato y Firma Digital con OTP (Etapa 4)
+  const [contratoDigital, setContratoDigital] = useState(null);
+  const [modalContratoAbierto, setModalContratoAbierto] = useState(false);
+  const [codigoOtp, setCodigoOtp] = useState('');
+  const [aceptaContrato, setAceptaContrato] = useState(false);
+  const [firmandoContrato, setFirmandoContrato] = useState(false);
+  const [mensajeContrato, setMensajeContrato] = useState(null);
+  const [tieneTrazoFirma, setTieneTrazoFirma] = useState(false);
+
+  // Referencias para el lienzo (canvas) de firma digital
+  const canvasFirmaRef = useRef(null);
+  const dibujandoRef = useRef(false);
+
+  const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
 
   // Busca los colores reales de la fundación por ID o por nombre
   const obtenerColoresRefugio = useCallback((refugioId, nombreRefugio, colorDirecto = null) => {
@@ -119,7 +160,7 @@ export default function SeguimientoPostulacion() {
 
   const estaEnCierre = postulacion?.estado_general === 'Cierre y Contrato';
 
-  // Mapeo de etapas para el Stepper visual
+  // Mapeo de 5 etapas para el Stepper visual (Contrato como paso independiente después de Documentos)
   const etapas = [
     { id: 1, titulo: 'Formulario', descripcion: 'Solicitud enviada', emoji: '📝' },
     { id: 2, titulo: 'Evaluación', descripcion: 'Entrevistas y visitas', emoji: '💬' },
@@ -129,19 +170,28 @@ export default function SeguimientoPostulacion() {
       descripcion: estaEnCierre ? 'Revisión final' : 'Verificación y respaldo',
       emoji: estaEnCierre ? '⏳' : '📜',
     },
-    { id: 4, titulo: '¡Adopción!', descripcion: 'Bienvenida a casa', emoji: '🏡' },
+    { id: 4, titulo: 'Contrato', descripcion: 'Firma digital y OTP', emoji: '✍️' },
+    { id: 5, titulo: '¡Adopción!', descripcion: 'Bienvenida a casa', emoji: '🏡' },
   ];
 
   // Función auxiliar para determinar la etapa numérica basada en el texto del backend
   const obtenerEtapaNumerica = (estadoBackend) => {
     switch (estadoBackend) {
-      case 'En Revisión': return 1;
-      case 'En Evaluación': return 2;
-      case 'Revisión de Documentos': return 3;
-      case 'Cierre y Contrato': return 3;
-      case 'Aprobada': return 4;
-      case 'Rechazada': return 1; 
-      default: return 1;
+      case 'En Revisión':
+        return 1;
+      case 'En Evaluación':
+        return 2;
+      case 'Revisión de Documentos':
+      case 'Cierre y Contrato':
+        return 3;
+      case 'Contrato Enviado':
+        return 4;
+      case 'Aprobada':
+        return 5;
+      case 'Rechazada':
+        return 1;
+      default:
+        return 1;
     }
   };
 
@@ -155,6 +205,8 @@ export default function SeguimientoPostulacion() {
       case 'Revisión de Documentos':
       case 'Cierre y Contrato':
         return 'bg-amber-100 text-amber-700 border-amber-200';
+      case 'Contrato Enviado':
+        return 'bg-indigo-100 text-indigo-700 border-indigo-200';
       default:
         return 'bg-sky-100 text-sky-700 border-sky-200';
     }
@@ -165,12 +217,11 @@ export default function SeguimientoPostulacion() {
     if (!foto) return null;
     if (foto.startsWith('http')) return foto;
 
-    const base = apiBase.replace(/\/+$/, '');
     const limpia = foto.replace(/\\/g, '/').replace(/^\/+/, '');
 
     return limpia.startsWith('uploads/')
-      ? `${base}/${limpia}`
-      : `${base}/uploads/${limpia}`;
+      ? `${apiBase}/${limpia}`
+      : `${apiBase}/uploads/${limpia}`;
   }, [apiBase]);
 
   // 1️⃣ Cargar TODAS las postulaciones del adoptante y el catálogo de refugios con sus colores reales
@@ -208,20 +259,20 @@ export default function SeguimientoPostulacion() {
 
   const idInvalido = !id || isNaN(Number(id));
 
-  // 2️⃣ Cargar el detalle de la postulación seleccionada
+  // 2️⃣ Cargar el detalle de la postulación seleccionada y su contrato si existe
   useEffect(() => {
     if (idInvalido) return;
     let cancelado = false;
 
-    const cargarPostulacion = async () => {
+    const cargarPostulacionYContrato = async () => {
       try {
         const token = localStorage.getItem('token');
+        const headers = { 'Authorization': `Bearer ${token}` };
 
-        const respuesta = await fetch(`${apiBase}/postulaciones/${id}`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
+        const [respuesta, resContrato] = await Promise.all([
+          fetch(`${apiBase}/postulaciones/${id}`, { headers }),
+          fetch(`${apiBase}/contratos/postulacion/${id}`, { headers }).catch(() => ({ ok: false }))
+        ]);
 
         if (cancelado) return;
 
@@ -230,14 +281,24 @@ export default function SeguimientoPostulacion() {
           if (cancelado) return;
           const dataBD = json.datos;
 
+          let objContrato = null;
+          if (resContrato && resContrato.ok) {
+            const dataContrato = await resContrato.json();
+            const candidato = dataContrato.datos || dataContrato.contrato || dataContrato;
+            if (candidato && (candidato.id || candidato.estado_firma)) {
+              objContrato = candidato;
+            }
+          }
+
           const refugioId = dataBD.refugio_id || dataBD.fundacion_id || null;
+          const estadoPost = dataBD.estado_postulacion;
 
           const datosFormateados = {
             id: dataBD.id,
             refugio_id: refugioId,
             fecha_postulacion: dataBD.fecha_postulacion,
-            etapa_actual: obtenerEtapaNumerica(dataBD.estado_postulacion),
-            estado_general: dataBD.estado_postulacion,
+            etapa_actual: obtenerEtapaNumerica(estadoPost),
+            estado_general: estadoPost,
             entrevista_realizada: Boolean(dataBD.entrevista_realizada),
             visita_realizada: Boolean(dataBD.visita_realizada),
             aprobacion_comite: Boolean(dataBD.aprobacion_comite),
@@ -249,6 +310,7 @@ export default function SeguimientoPostulacion() {
             },
             mascota: {
               nombre: dataBD.nombre_animal || 'Mascota',
+              especie: dataBD.especie_animal || 'Mascota',
               foto: formatearFoto(dataBD.foto_animal),
             },
             fundacion: {
@@ -260,6 +322,7 @@ export default function SeguimientoPostulacion() {
           };
 
           setPostulacion(datosFormateados);
+          setContratoDigital(objContrato);
           setError(null);
           setHorariosFundacion([]);
           setMostrarSelectorCita(false);
@@ -270,6 +333,10 @@ export default function SeguimientoPostulacion() {
           setArchivosDoc({ carnet: null, sueldo: null, domicilio: [] });
           setMensajeDocs(null);
           setMostrarReemplazoDocs(false);
+          setCodigoOtp('');
+          setAceptaContrato(false);
+          setMensajeContrato(null);
+          setTieneTrazoFirma(false);
         } else {
           const errData = await respuesta.json().catch(() => ({}));
           if (!cancelado) {
@@ -288,7 +355,7 @@ export default function SeguimientoPostulacion() {
       }
     };
 
-    cargarPostulacion();
+    cargarPostulacionYContrato();
 
     return () => {
       cancelado = true;
@@ -306,9 +373,8 @@ export default function SeguimientoPostulacion() {
     setCargandoHorarios(true);
     try {
       const token = localStorage.getItem('token');
-      const base = apiBase.replace(/\/+$/, '');
       const res = await fetch(
-        `${base}/horarios/fundacion/${refugioId}?postulacionId=${postulacionId}`,
+        `${apiBase}/horarios/fundacion/${refugioId}?postulacionId=${postulacionId}`,
         {
           headers: { Authorization: `Bearer ${token}` }
         }
@@ -332,9 +398,8 @@ export default function SeguimientoPostulacion() {
     const cargarHorariosIniciales = async () => {
       try {
         const token = localStorage.getItem('token');
-        const base = apiBase.replace(/\/+$/, '');
         const res = await fetch(
-          `${base}/horarios/fundacion/${refugioId}?postulacionId=${postulacionId}`,
+          `${apiBase}/horarios/fundacion/${refugioId}?postulacionId=${postulacionId}`,
           {
             headers: { Authorization: `Bearer ${token}` }
           }
@@ -356,6 +421,151 @@ export default function SeguimientoPostulacion() {
     };
   }, [etapaActual, refugioId, postulacionId, apiBase]);
 
+  // Preparar el lienzo de firma cuando entra en Etapa 4
+  useEffect(() => {
+    if (etapaActual !== 4) return;
+    const canvas = canvasFirmaRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#1e293b';
+  }, [etapaActual, contratoDigital]);
+
+  const obtenerCoordsCanvas = (e, canvas) => {
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY,
+    };
+  };
+
+  const iniciarTrazoFirma = (e) => {
+    const canvas = canvasFirmaRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const { x, y } = obtenerCoordsCanvas(e, canvas);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    dibujandoRef.current = true;
+    setTieneTrazoFirma(true);
+  };
+
+  const dibujarTrazoFirma = (e) => {
+    if (!dibujandoRef.current) return;
+    const canvas = canvasFirmaRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const { x, y } = obtenerCoordsCanvas(e, canvas);
+    ctx.lineTo(x, y);
+    ctx.stroke();
+  };
+
+  const terminarTrazoFirma = () => {
+    dibujandoRef.current = false;
+  };
+
+  const limpiarFirmaCanvas = () => {
+    const canvas = canvasFirmaRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    setTieneTrazoFirma(false);
+  };
+
+  // Enviar firma digital + código OTP al backend
+  const handleFirmarContrato = async (e) => {
+    e.preventDefault();
+    if (!postulacion) return;
+
+    const otpLimpio = codigoOtp.trim();
+    if (!tieneTrazoFirma) {
+      setMensajeContrato({ tipo: 'error', texto: 'Por favor dibuja tu firma en el recuadro antes de confirmar.' });
+      return;
+    }
+    if (otpLimpio.length < 4) {
+      setMensajeContrato({ tipo: 'error', texto: 'Ingresa el código OTP de 6 dígitos enviado a tu correo.' });
+      return;
+    }
+    if (!aceptaContrato) {
+      setMensajeContrato({ tipo: 'error', texto: 'Debes aceptar las cláusulas del contrato para firmar.' });
+      return;
+    }
+
+    setFirmandoContrato(true);
+    setMensajeContrato(null);
+
+    try {
+      const firmaDataUrl = canvasFirmaRef.current?.toDataURL('image/png') || '';
+      const token = localStorage.getItem('token');
+
+      const contratoId = contratoDigital?.id;
+      const endpointPrimario = contratoId
+        ? `${apiBase}/contratos/${contratoId}/firmar`
+        : `${apiBase}/contratos/postulacion/${postulacion.id}/firmar`;
+
+      const payload = JSON.stringify({
+        codigo_otp: otpLimpio,
+        otp: otpLimpio,
+        firma_imagen: firmaDataUrl,
+        firma_base64: firmaDataUrl,
+        acepta_terminos: true
+      });
+
+      let respuesta = await fetch(endpointPrimario, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: payload
+      });
+
+      // Fallback si el backend expone PUT en lugar de POST para firmar
+      if (respuesta.status === 404 || respuesta.status === 405) {
+        respuesta = await fetch(endpointPrimario, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
+          },
+          body: payload
+        });
+      }
+
+      const data = await respuesta.json().catch(() => ({}));
+      if (!respuesta.ok) {
+        throw new Error(data.error || data.mensaje || 'El código OTP es incorrecto o expiró. Revisa tu correo e intenta nuevamente.');
+      }
+
+      const actualizado = data.datos || data.contrato || data;
+      setContratoDigital((prev) => ({
+        ...(prev || {}),
+        ...(actualizado || {}),
+        estado_firma: 'firmado',
+        fecha_firma: actualizado?.fecha_firma || new Date().toISOString()
+      }));
+
+      setMensajeContrato({
+        tipo: 'ok',
+        texto: '¡Contrato firmado y validado con éxito! La fundación recibió tu firma con respaldo legal.'
+      });
+    } catch (err) {
+      setMensajeContrato({
+        tipo: 'error',
+        texto: err.message || 'No se pudo validar la firma del contrato.'
+      });
+    } finally {
+      setFirmandoContrato(false);
+    }
+  };
+
   const handleReservarHorario = async (horarioId) => {
     if (!postulacion?.id) return;
     setReservandoId(horarioId);
@@ -363,8 +573,7 @@ export default function SeguimientoPostulacion() {
 
     try {
       const token = localStorage.getItem('token');
-      const base = apiBase.replace(/\/+$/, '');
-      const res = await fetch(`${base}/horarios/reservar/${horarioId}`, {
+      const res = await fetch(`${apiBase}/horarios/reservar/${horarioId}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -401,6 +610,11 @@ export default function SeguimientoPostulacion() {
     setArchivosDoc({ carnet: null, sueldo: null, domicilio: [] });
     setMensajeDocs(null);
     setMostrarReemplazoDocs(false);
+    setContratoDigital(null);
+    setCodigoOtp('');
+    setAceptaContrato(false);
+    setMensajeContrato(null);
+    setTieneTrazoFirma(false);
     setError(null);
     setCargando(true);
     navigate(`../${nuevoId}`, { relative: 'path', replace: true });
@@ -582,6 +796,9 @@ export default function SeguimientoPostulacion() {
     );
   }
 
+  const contratoYaFirmado = String(contratoDigital?.estado_firma || '').toLowerCase() === 'firmado';
+  const clausulasContrato = parsearClausulasContrato(contratoDigital?.clausulas_personalizadas);
+
   return (
     <div
       className="min-h-screen font-sans text-slate-700 p-4 sm:p-6 lg:p-8 relative overflow-x-hidden transition-colors duration-500 flex flex-col"
@@ -623,7 +840,7 @@ export default function SeguimientoPostulacion() {
           </span>
         </div>
 
-        {/* SELECTOR DE TODAS MIS POSTULACIONES (CADA TARJETA CON EL COLOR DE SU FUNDACIÓN) */}
+        {/* SELECTOR DE TODAS MIS POSTULACIONES */}
         {misPostulaciones.length > 0 && (
           <div
             className="bg-white/85 backdrop-blur-md rounded-3xl p-5 sm:p-6 border-2 shadow-sm"
@@ -709,7 +926,7 @@ export default function SeguimientoPostulacion() {
           </div>
         )}
 
-        {/* TARJETA PRINCIPAL DE SEGUIMIENTO AMPLIADA */}
+        {/* TARJETA PRINCIPAL DE SEGUIMIENTO */}
         <div
           className="bg-white/95 backdrop-blur-md rounded-[2rem] sm:rounded-[2.5rem] border-2 shadow-xl overflow-hidden flex-1 flex flex-col min-h-[72vh]"
           style={{
@@ -717,7 +934,7 @@ export default function SeguimientoPostulacion() {
             boxShadow: `0 20px 25px -5px ${hexARgba(colorBase, 0.15)}`
           }}
         >
-          {/* HEADER DE LA POSTULACIÓN CON EL COLOR DE LA FUNDACIÓN */}
+          {/* HEADER DE LA POSTULACIÓN */}
           <div
             className="p-6 sm:p-8 lg:px-12 lg:py-9 text-white flex flex-col md:flex-row items-center gap-5 sm:gap-6 relative transition-all duration-500"
             style={{
@@ -752,12 +969,12 @@ export default function SeguimientoPostulacion() {
             </div>
           </div>
 
-          {/* STEPPER VISUAL (LÍNEA DE TIEMPO) */}
+          {/* STEPPER VISUAL DE 5 ETAPAS */}
           <div
             className="p-6 sm:p-8 lg:px-12 border-b bg-white"
             style={{ borderColor: hexARgba(colorBase, 0.22) }}
           >
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 relative">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 relative">
               {/* Línea conectora de fondo (solo visible en desktop) */}
               <div
                 className="hidden sm:block absolute top-6 left-12 right-12 h-1.5 rounded-full -z-0"
@@ -1034,7 +1251,6 @@ export default function SeguimientoPostulacion() {
                       <strong style={{ color: colorBase }}>{postulacion.mascota.nombre}</strong>.
                     </p>
 
-                    {/* Tarjeta con la entrevista ya agendada (con el color de la fundación) */}
                     {citaAgendada && (() => {
                       const { fechaTexto, horaTexto } = formatearBloqueCita(citaAgendada);
                       return (
@@ -1099,7 +1315,6 @@ export default function SeguimientoPostulacion() {
                       );
                     })()}
 
-                    {/* Botones principales cuando aún no reserva */}
                     {!entrevistaOk && !citaAgendada && (
                       <div className="flex flex-col sm:flex-row gap-3">
                         <button
@@ -1126,7 +1341,6 @@ export default function SeguimientoPostulacion() {
                       </div>
                     )}
 
-                    {/* Panel desplegable con los bloques disponibles de la fundación */}
                     {!entrevistaOk && mostrarSelectorCita && (
                       <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-3">
                         <div className="flex items-center justify-between gap-2">
@@ -1233,7 +1447,7 @@ export default function SeguimientoPostulacion() {
                     )}
                   </div>
 
-                  {/* Paso 2: Fotos del hogar (alternativa a visita domiciliaria) */}
+                  {/* Paso 2: Fotos del hogar */}
                   <div
                     className="bg-white p-6 sm:p-7 rounded-3xl border shadow-sm space-y-4"
                     style={{ borderColor: hexARgba(colorBase, 0.25) }}
@@ -1257,7 +1471,6 @@ export default function SeguimientoPostulacion() {
                       Si la fundación no realiza visita presencial, puedes subir hasta <strong>5 fotos</strong> de tu casa o departamento (cierres perimetrales, patio, mallas en ventanas o espacio donde dormirá) para validar que sea un entorno seguro.
                     </p>
 
-                    {/* Galería de fotos ya subidas */}
                     {fotosGuardadas.length > 0 && (
                       <div className="space-y-2">
                         <p className="text-xs font-extrabold text-slate-500 uppercase tracking-wide">
@@ -1284,7 +1497,6 @@ export default function SeguimientoPostulacion() {
                       </div>
                     )}
 
-                    {/* Selector y envío de fotos */}
                     {!visitaOk && (
                       <div className="space-y-3">
                         <label
@@ -1366,7 +1578,6 @@ export default function SeguimientoPostulacion() {
                     )}
                   </div>
 
-                  {/* Aviso informativo de comité */}
                   <div className="flex gap-3 text-xs sm:text-sm text-amber-700 bg-amber-50/90 p-4 rounded-2xl border border-amber-200">
                     <AlertCircle className="w-5 h-5 shrink-0 mt-0.5" />
                     <p className="leading-relaxed">
@@ -1421,12 +1632,11 @@ export default function SeguimientoPostulacion() {
 
                         <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
                           Nos alegra muchísimo que quieras apoyar a animalitos que han pasado por historias difíciles a encontrar un hogar lleno de amor.{' '}
-                          <strong className="text-slate-800">{postulacion.fundacion.nombre}</strong> ya recibió tus antecedentes y está realizando la revisión final para darle a{' '}
-                          <strong style={{ color: colorBase }}>{postulacion.mascota.nombre}</strong> la nueva vida que merece.
+                          <strong className="text-slate-800">{postulacion.fundacion.nombre}</strong> ya recibió tus antecedentes y está preparando el contrato de adopción para{' '}
+                          <strong style={{ color: colorBase }}>{postulacion.mascota.nombre}</strong>.
                         </p>
                       </div>
 
-                      {/* Mini ruta visual de lo que está pasando */}
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left pt-2">
                         <div
                           className="p-4 rounded-2xl border flex items-center gap-3"
@@ -1459,15 +1669,13 @@ export default function SeguimientoPostulacion() {
                         </div>
                       </div>
 
-                      {/* Aviso tranquilo de qué esperar */}
                       <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs sm:text-sm text-slate-600 flex items-center justify-center gap-2.5">
                         <PawPrint className="w-4 h-4 shrink-0" style={{ color: colorBase }} />
                         <span>
-                          No necesitas hacer nada más por ahora. Te avisaremos por correo apenas esté listo el contrato o si necesitamos algún dato adicional.
+                          No necesitas hacer nada más por ahora. Te avisaremos por correo apenas esté listo el contrato con tu código OTP.
                         </span>
                       </div>
 
-                      {/* Botón discreto por si la fundación pide corregir un documento */}
                       <div className="pt-1">
                         <button
                           type="button"
@@ -1482,7 +1690,7 @@ export default function SeguimientoPostulacion() {
                     </div>
                   )}
 
-                  {/* FORMULARIO KYC: visible por defecto en "Revisión de Documentos", o al desplegar en "Cierre" */}
+                  {/* FORMULARIO KYC */}
                   {mostrarFormularioDocs && (
                     <div
                       className="bg-white p-6 sm:p-8 rounded-3xl border shadow-sm"
@@ -1506,7 +1714,6 @@ export default function SeguimientoPostulacion() {
                         </p>
                       </div>
 
-                      {/* Banner informativo de privacidad y botón al marco legal */}
                       <div className="mb-6 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
                         <div className="flex items-start gap-3">
                           <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
@@ -1531,7 +1738,6 @@ export default function SeguimientoPostulacion() {
                       </div>
 
                       <form onSubmit={handleSubirDocumentosKYC} className="space-y-5 text-left">
-                        {/* 1. Carnet */}
                         <div>
                           <label className="block text-xs font-extrabold text-slate-700 mb-1">
                             Carnet de identidad (JPG, PNG, WEBP o PDF)
@@ -1547,7 +1753,6 @@ export default function SeguimientoPostulacion() {
                           />
                         </div>
 
-                        {/* 2. Comprobante de ingresos con alternativas */}
                         <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 space-y-2">
                           <label className="block text-xs font-extrabold text-slate-700">
                             Comprobante de ingresos / respaldo económico (JPG, PNG, WEBP o PDF)
@@ -1569,7 +1774,6 @@ export default function SeguimientoPostulacion() {
                           />
                         </div>
 
-                        {/* 3. Domicilio */}
                         <div>
                           <label className="block text-xs font-extrabold text-slate-700 mb-1">
                             Comprobante de domicilio (luz/agua) o fotos adicionales del hogar (hasta 5)
@@ -1586,7 +1790,6 @@ export default function SeguimientoPostulacion() {
                           />
                         </div>
 
-                        {/* Consentimiento informado obligatorio (Ley N° 19.628) */}
                         <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-200 bg-slate-50/60 cursor-pointer hover:bg-slate-50 transition">
                           <input
                             type="checkbox"
@@ -1638,7 +1841,7 @@ export default function SeguimientoPostulacion() {
                     </div>
                   )}
 
-                  {/* Expediente completo: todo lo subido en Etapa 2 y Etapa 3 */}
+                  {/* Expediente completo */}
                   <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
                     <h4 className="font-extrabold text-sm sm:text-base text-slate-800">
                       Expediente de documentos cargados
@@ -1807,14 +2010,383 @@ export default function SeguimientoPostulacion() {
               );
             })()}
 
-            {/* VISTA ETAPA 4: Finalizada */}
-            {postulacion.etapa_actual === 4 && (
+            {/* VISTA ETAPA 4: NUEVA VENTANILLA DE CONTRATO DIGITAL Y FIRMA CON OTP */}
+            {postulacion.etapa_actual === 4 && (() => {
+              const docs = postulacion.documentos || {};
+
+              return (
+                <div className="space-y-6 w-full max-w-4xl mx-auto">
+                  {contratoYaFirmado ? (
+                    <div
+                      className="bg-white p-8 sm:p-10 rounded-3xl border shadow-sm text-center space-y-5"
+                      style={{ borderColor: hexARgba(colorBase, 0.35) }}
+                    >
+                      <div
+                        className="w-16 h-16 rounded-3xl flex items-center justify-center mx-auto"
+                        style={{ backgroundColor: hexARgba(colorBase, 0.14), color: colorBase }}
+                      >
+                        <CheckCircle className="w-9 h-9" />
+                      </div>
+
+                      <div className="space-y-2">
+                        <span
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold border"
+                          style={{
+                            backgroundColor: hexARgba(colorBase, 0.12),
+                            color: colorBase,
+                            borderColor: hexARgba(colorBase, 0.3)
+                          }}
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5" /> Firma Electrónica Simple Validada
+                        </span>
+                        <h3 className="text-2xl sm:text-3xl font-black text-slate-800">
+                          ¡Contrato firmado con éxito! ✍️
+                        </h3>
+                        <p className="text-sm sm:text-base text-slate-600 max-w-xl mx-auto leading-relaxed">
+                          Tu firma digital y código OTP quedaron registrados con sello criptográfico.{' '}
+                          <strong className="text-slate-800">{postulacion.fundacion.nombre}</strong> ya puede dar el paso final para aprobar oficialmente la adopción de{' '}
+                          <strong style={{ color: colorBase }}>{postulacion.mascota.nombre}</strong>.
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                        <button
+                          type="button"
+                          onClick={() => setModalContratoAbierto(true)}
+                          className="px-5 py-3 rounded-2xl border font-extrabold text-xs sm:text-sm bg-white hover:bg-slate-50 transition cursor-pointer flex items-center gap-2"
+                          style={{ borderColor: hexARgba(colorBase, 0.4), color: colorBase }}
+                        >
+                          <FileText className="w-4 h-4" /> Leer contrato firmado
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/solicitudes/${postulacion.id}/contrato`)}
+                          className="px-5 py-3 rounded-2xl text-white font-extrabold text-xs sm:text-sm shadow-sm hover:opacity-95 transition cursor-pointer flex items-center gap-2"
+                          style={{ backgroundColor: colorBase }}
+                        >
+                          <ExternalLink className="w-4 h-4" /> Descargar PDF Oficial
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div
+                      className="bg-white p-6 sm:p-9 rounded-3xl border shadow-sm space-y-6"
+                      style={{ borderColor: hexARgba(colorBase, 0.32) }}
+                    >
+                      {/* Cabecera */}
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-5">
+                        <div className="flex items-start gap-3.5">
+                          <div
+                            className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
+                            style={{ backgroundColor: hexARgba(colorBase, 0.15), color: colorBase }}
+                          >
+                            <PenTool className="w-6 h-6" />
+                          </div>
+                          <div>
+                            <span
+                              className="inline-block text-[11px] font-extrabold uppercase tracking-wider mb-0.5"
+                              style={{ color: colorBase }}
+                            >
+                              Paso previo a la aprobación final
+                            </span>
+                            <h3 className="text-xl sm:text-2xl font-black text-slate-800">
+                              Contrato de Adopción Responsable
+                            </h3>
+                            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+                              Revisa los compromisos de tenencia responsable y firma con el código OTP enviado a tu Gmail.
+                            </p>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setModalContratoAbierto(true)}
+                          className="px-4 py-2.5 rounded-2xl border font-extrabold text-xs sm:text-sm bg-white hover:bg-slate-50 transition cursor-pointer flex items-center justify-center gap-2 shrink-0"
+                          style={{ borderColor: hexARgba(colorBase, 0.45), color: colorBase }}
+                        >
+                          <FileText className="w-4 h-4" /> Leer contrato completo
+                        </button>
+                      </div>
+
+                      {/* Vista previa resumida de cláusulas */}
+                      <div
+                        className="p-4 sm:p-5 rounded-2xl border space-y-2.5"
+                        style={{
+                          backgroundColor: hexARgba(colorBase, 0.05),
+                          borderColor: hexARgba(colorBase, 0.25)
+                        }}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                            Resumen de compromisos · Ley N° 21.020 y Ley N° 19.799
+                          </p>
+                          <span className="text-[11px] font-bold text-slate-400">
+                            Folio #{contratoDigital?.id || postulacion.id}
+                          </span>
+                        </div>
+                        <ul className="space-y-1.5 text-xs sm:text-sm text-slate-700">
+                          {clausulasContrato.slice(0, 3).map((cl, idx) => (
+                            <li key={idx} className="flex items-start gap-2">
+                              <span className="font-extrabold" style={{ color: colorBase }}>•</span>
+                              <span>{cl}</span>
+                            </li>
+                          ))}
+                        </ul>
+                        {contratoDigital?.observaciones_contrato && (
+                          <div className="mt-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
+                            <strong>Acuerdo especial:</strong> {contratoDigital.observaciones_contrato}
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => setModalContratoAbierto(true)}
+                          className="text-xs font-extrabold underline pt-1 inline-block cursor-pointer"
+                          style={{ color: colorBase }}
+                        >
+                          Ver todas las cláusulas ({clausulasContrato.length}) y ficha clínica →
+                        </button>
+                      </div>
+
+                      {/* Formulario de Firma Digital + Código OTP */}
+                      <form onSubmit={handleFirmarContrato} className="space-y-5">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                          {/* Recuadro de firma en pantalla */}
+                          <div className="space-y-2">
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+                                <PenTool className="w-3.5 h-3.5" style={{ color: colorBase }} />
+                                1. Dibuja tu firma aquí
+                              </label>
+                              <button
+                                type="button"
+                                onClick={limpiarFirmaCanvas}
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 hover:text-slate-600 transition cursor-pointer"
+                              >
+                                <RotateCcw className="w-3 h-3" /> Limpiar
+                              </button>
+                            </div>
+
+                            <div
+                              className="rounded-2xl border-2 border-dashed bg-slate-50/70 overflow-hidden relative"
+                              style={{ borderColor: hexARgba(colorBase, 0.4) }}
+                            >
+                              <canvas
+                                ref={canvasFirmaRef}
+                                width={500}
+                                height={170}
+                                onMouseDown={iniciarTrazoFirma}
+                                onMouseMove={dibujarTrazoFirma}
+                                onMouseUp={terminarTrazoFirma}
+                                onMouseLeave={terminarTrazoFirma}
+                                onTouchStart={iniciarTrazoFirma}
+                                onTouchMove={dibujarTrazoFirma}
+                                onTouchEnd={terminarTrazoFirma}
+                                className="w-full h-36 sm:h-40 block cursor-crosshair touch-none bg-white"
+                              />
+                              {!tieneTrazoFirma && (
+                                <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs font-semibold text-slate-300">
+                                  Firma con el mouse o con tu dedo
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Ingreso del código OTP */}
+                          <div className="space-y-3 flex flex-col justify-between">
+                            <div className="space-y-2">
+                              <label className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+                                <KeyRound className="w-3.5 h-3.5" style={{ color: colorBase }} />
+                                2. Código de verificación (OTP)
+                              </label>
+                              <p className="text-[11px] text-slate-500 leading-relaxed">
+                                Ingresa el código de 6 dígitos que te enviamos por correo electrónico para validar tu identidad (Ley N° 19.799).
+                              </p>
+                              <input
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={8}
+                                value={codigoOtp}
+                                onChange={(e) => setCodigoOtp(e.target.value.replace(/\s+/g, ''))}
+                                placeholder="Ej: 785593"
+                                className="w-full px-4 py-3.5 rounded-2xl border-2 text-center text-xl font-black tracking-[0.35em] text-slate-800 outline-none bg-slate-50/50 focus:bg-white transition"
+                                style={{ borderColor: hexARgba(colorBase, 0.4) }}
+                              />
+                            </div>
+
+                            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 flex items-center gap-2">
+                              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                              <span>
+                                Al firmar se registrará la fecha, hora, dirección IP y huella digital SHA-256 del documento.
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Checkbox de aceptación */}
+                        <label className="flex items-start gap-3 p-4 rounded-2xl border border-slate-200 bg-slate-50/60 cursor-pointer hover:bg-slate-50 transition">
+                          <input
+                            type="checkbox"
+                            checked={aceptaContrato}
+                            onChange={(e) => setAceptaContrato(e.target.checked)}
+                            className="mt-0.5 w-4 h-4 rounded cursor-pointer shrink-0"
+                            style={{ accentColor: colorBase }}
+                          />
+                          <span className="text-xs text-slate-600 leading-relaxed">
+                            Declaro haber leído íntegramente el <strong>Contrato de Adopción Responsable</strong> de{' '}
+                            <strong>{postulacion.mascota.nombre}</strong> y acepto cumplir todos los compromisos establecidos conforme a la <strong>Ley N° 21.020</strong> y la <strong>Ley N° 19.799</strong>.
+                          </span>
+                        </label>
+
+                        {mensajeContrato && (
+                          <div
+                            className={`text-xs sm:text-sm font-bold p-3.5 rounded-2xl border ${
+                              mensajeContrato.tipo !== 'ok' ? 'bg-rose-50 text-rose-600 border-rose-200' : ''
+                            }`}
+                            style={
+                              mensajeContrato.tipo === 'ok'
+                                ? {
+                                    backgroundColor: hexARgba(colorBase, 0.12),
+                                    color: colorBase,
+                                    borderColor: hexARgba(colorBase, 0.35)
+                                  }
+                                : undefined
+                            }
+                          >
+                            {mensajeContrato.texto}
+                          </div>
+                        )}
+
+                        <button
+                          type="submit"
+                          disabled={firmandoContrato || !aceptaContrato || !tieneTrazoFirma || !codigoOtp.trim()}
+                          className="w-full text-white py-4 px-8 rounded-2xl font-extrabold text-sm sm:text-base shadow-md transition-all hover:opacity-95 cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                          style={{ backgroundColor: colorBase }}
+                        >
+                          {firmandoContrato ? (
+                            <>
+                              <Loader2 className="w-5 h-5 animate-spin" /> Validando código OTP y firmando...
+                            </>
+                          ) : (
+                            <>
+                              <ShieldCheck className="w-5 h-5" /> Firmar Contrato Digitalmente
+                            </>
+                          )}
+                        </button>
+                      </form>
+                    </div>
+                  )}
+
+                  {/* Respaldo visible del expediente ya subido */}
+                  <div className="bg-white/90 p-5 rounded-3xl border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2.5 text-slate-600">
+                      <CheckCircle className="w-4 h-4 text-emerald-500 shrink-0" />
+                      <span>
+                        <strong>Expediente verificado:</strong> Carnet {docs.carnet ? '✓' : '—'} · Ingresos {docs.sueldo ? '✓' : '—'} · Hogar ({Array.isArray(docs.domicilio) ? docs.domicilio.length : 0} archivos)
+                      </span>
+                    </div>
+                    <span className="text-slate-400 font-semibold">Documentación aprobada en Etapa 3</span>
+                  </div>
+
+                  {/* MODAL PARA LEER EL CONTRATO COMPLETO */}
+                  {modalContratoAbierto && (
+                    <div
+                      className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+                      onClick={() => setModalContratoAbierto(false)}
+                    >
+                      <div
+                        className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-slate-100 max-h-[88vh] flex flex-col text-left"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div
+                          className="flex items-start justify-between gap-3 pb-4 mb-4 border-b-2 shrink-0"
+                          style={{ borderColor: colorBase }}
+                        >
+                          <div>
+                            <p
+                              className="text-[11px] font-extrabold uppercase tracking-wider"
+                              style={{ color: colorBase }}
+                            >
+                              Folio #{contratoDigital?.id || postulacion.id} · Ley N° 21.020
+                            </p>
+                            <h4 className="text-lg sm:text-2xl font-black text-slate-900">
+                              Contrato de Adopción Responsable
+                            </h4>
+                            <p className="text-xs text-slate-500 mt-0.5">
+                              Fundación: <strong>{postulacion.fundacion.nombre}</strong> · Mascota: <strong>{postulacion.mascota.nombre}</strong>
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setModalContratoAbierto(false)}
+                            className="p-2 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                          >
+                            <X className="w-5 h-5" />
+                          </button>
+                        </div>
+
+                        <div className="overflow-y-auto space-y-4 pr-1 text-xs sm:text-sm text-slate-700 leading-relaxed">
+                          <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+                            <p className="text-xs font-extrabold uppercase text-slate-500">Partes del Acuerdo</p>
+                            <p><strong>Fundación / Refugio:</strong> {contratoDigital?.nombre_refugio || postulacion.fundacion.nombre}</p>
+                            {contratoDigital?.nombre_adoptante && (
+                              <p><strong>Adoptante:</strong> {contratoDigital.nombre_adoptante} ({contratoDigital.rut_adoptante || 'RUT registrado'})</p>
+                            )}
+                            <p><strong>Mascota adoptada:</strong> {postulacion.mascota.nombre} ({postulacion.mascota.especie})</p>
+                          </div>
+
+                          <div className="space-y-2.5">
+                            <p className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                              Cláusulas y Compromisos
+                            </p>
+                            <ol className="space-y-2.5">
+                              {clausulasContrato.map((clausula, idx) => (
+                                <li key={idx} className="flex items-start gap-2.5">
+                                  <span className="font-extrabold shrink-0" style={{ color: colorBase }}>
+                                    {idx + 1}.
+                                  </span>
+                                  <span>{clausula}</span>
+                                </li>
+                              ))}
+                            </ol>
+                          </div>
+
+                          {contratoDigital?.observaciones_contrato && (
+                            <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs sm:text-sm">
+                              <p className="font-extrabold mb-1">Acuerdos Especiales:</p>
+                              <p>{contratoDigital.observaciones_contrato}</p>
+                            </div>
+                          )}
+
+                          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
+                            Este instrumento se suscribe mediante Firma Electrónica Simple conforme a la <strong>Ley N° 19.799</strong> sobre documentos electrónicos y firma electrónica en Chile.
+                          </div>
+                        </div>
+
+                        <div className="mt-5 pt-4 border-t border-slate-100 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setModalContratoAbierto(false)}
+                            className="w-full py-3 rounded-2xl text-white font-extrabold text-sm transition hover:opacity-95 cursor-pointer"
+                            style={{ backgroundColor: colorBase }}
+                          >
+                            Volver para firmar
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
+            {/* VISTA ETAPA 5: Finalizada */}
+            {postulacion.etapa_actual === 5 && (
               <div
-                className="bg-white p-8 sm:p-10 rounded-3xl border shadow-sm text-center max-w-2xl mx-auto my-auto"
+                className="bg-white p-8 sm:p-10 rounded-3xl border shadow-sm text-center max-w-2xl mx-auto my-auto space-y-5"
                 style={{ borderColor: hexARgba(colorBase, 0.3) }}
               >
                 <div
-                  className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"
+                  className="w-16 h-16 rounded-full flex items-center justify-center mx-auto"
                   style={{
                     backgroundColor: hexARgba(colorBase, 0.15),
                     color: colorBase
@@ -1822,12 +2394,27 @@ export default function SeguimientoPostulacion() {
                 >
                   <Heart className="w-9 h-9 fill-current animate-bounce" />
                 </div>
-                <h3 className="text-2xl sm:text-3xl font-black mb-2" style={{ color: colorBase }}>
-                  ¡Adopción Aprobada! 🎉
-                </h3>
-                <p className="text-sm sm:text-base text-slate-500 leading-relaxed">
-                  ¡Felicidades! Has completado todo el proceso. Ponte en contacto con la fundación para coordinar la entrega de tu nuevo mejor amigo.
-                </p>
+                <div>
+                  <h3 className="text-2xl sm:text-3xl font-black mb-2" style={{ color: colorBase }}>
+                    ¡Adopción Aprobada! 🎉
+                  </h3>
+                  <p className="text-sm sm:text-base text-slate-500 leading-relaxed">
+                    ¡Felicidades! Has completado todo el proceso. Ponte en contacto con la fundación para coordinar la entrega de tu nuevo mejor amigo.
+                  </p>
+                </div>
+
+                {contratoDigital && (
+                  <div className="pt-2">
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/solicitudes/${postulacion.id}/contrato`)}
+                      className="inline-flex items-center gap-2 px-5 py-3 rounded-2xl text-white font-extrabold text-xs sm:text-sm shadow-sm hover:opacity-95 transition cursor-pointer"
+                      style={{ backgroundColor: colorBase }}
+                    >
+                      <FileText className="w-4 h-4" /> Ver / Descargar Contrato Firmado (PDF)
+                    </button>
+                  </div>
+                )}
               </div>
             )}
 

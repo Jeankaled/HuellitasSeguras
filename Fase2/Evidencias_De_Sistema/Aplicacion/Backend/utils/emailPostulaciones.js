@@ -1,15 +1,25 @@
 // Archivo: utils/emailPostulaciones.js
 
+const escaparHtml = (texto = '') =>
+    String(texto)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
 const generarCorreoPostulacion = ({
     estado,
     nombreAdoptante,
     nombreMascota,
     nombreRefugio,
     colorPrincipal,
-    frontendUrl
+    frontendUrl,
+    motivoRechazo,
+    motivo
 }) => {
     const colorBoton = colorPrincipal || '#F9A8D4';
     const estadoNormalizado = (estado || '').trim().toLowerCase();
+    const notaRechazo = String(motivoRechazo || motivo || '').trim();
 
     const botonHtml = `
         <div style="margin: 24px 0;">
@@ -68,12 +78,27 @@ const generarCorreoPostulacion = ({
     }
 
     if (estadoNormalizado.includes('rechazada') || estadoNormalizado.includes('no seleccionada')) {
+        const bloqueMotivoHtml = notaRechazo
+            ? `
+                <div style="margin: 18px 0; padding: 14px 16px; background-color: #fef2f2; border-left: 4px solid #ef4444; border-radius: 8px;">
+                    <p style="margin: 0 0 6px 0; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.04em; color: #b91c1c;">
+                        Motivo indicado por el equipo evaluador:
+                    </p>
+                    <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #334155;">
+                        ${escaparHtml(notaRechazo)}
+                    </p>
+                </div>
+            `
+            : '';
+
         return {
             subject: `Actualización sobre tu postulación por ${nombreMascota} — ${nombreRefugio}`,
             html: envolverHtml(`
                 <p>¡Hola, <strong>${nombreAdoptante}</strong>!</p>
                 <p>Primero que todo, queremos agradecerte de corazón por elegir la adopción responsable y por el interés que demostraste en <strong>${nombreMascota}</strong>. Para nosotros siempre es un orgullo encontrarnos con personas dispuestas a cambiar la historia de un animal rescatado.</p>
-                <p>Después de revisar cuidadosamente todas las solicitudes y evaluar las necesidades específicas de <strong>${nombreMascota}</strong>, en esta ocasión decidimos continuar el proceso con otro perfil. Sabemos que no es la noticia que esperabas, pero te animamos a no bajar los brazos: en <strong>${nombreRefugio}</strong> hay muchos otros compañeros esperando una oportunidad y un hogar lleno de cariño como el tuyo.</p>
+                <p>Después de revisar cuidadosamente todas las solicitudes y evaluar las necesidades específicas de <strong>${nombreMascota}</strong>, en esta ocasión decidimos continuar el proceso con otro perfil.</p>
+                ${bloqueMotivoHtml}
+                <p>Sabemos que no es la noticia que esperabas, pero te animamos a no bajar los brazos: en <strong>${nombreRefugio}</strong> hay muchos otros compañeros esperando una oportunidad y un hogar lleno de cariño como el tuyo.</p>
                 ${botonHtml}
                 <p>Si deseas recibir orientación sobre otros peluditos compatibles con tu estilo de vida, responde a este correo y te ayudaremos con mucho gusto.</p>
                 <p>Con gratitud,<br><strong>El equipo de ${nombreRefugio}</strong></p>
