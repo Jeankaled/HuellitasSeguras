@@ -16,163 +16,22 @@ import {
   ShieldCheck,
   Upload,
   X,
-  Loader2
+  Loader2,
+  Info
 } from 'lucide-react';
 
-// 🎨 Paletas disponibles (se asignan automáticamente a cualquier fundación)
-const LISTA_TEMAS = [
-  // Rosado
-  {
-    bg: 'from-pink-50 via-rose-50/70 to-fuchsia-50',
-    blob1: 'bg-pink-200/30',
-    blob2: 'bg-rose-200/30',
-    border: 'border-pink-100',
-    shadow: 'shadow-pink-100/50',
-    badge: 'bg-pink-100/80 text-pink-600 border-pink-200',
-    hoverText: 'hover:text-pink-500',
-    icon: 'text-pink-500',
-    itemActivo: 'bg-gradient-to-r from-pink-50 to-rose-50 border-pink-400 shadow-md scale-[1.01]',
-    itemHover: 'hover:border-pink-200 hover:bg-pink-50/40',
-    fotoActivo: 'border-pink-300 bg-pink-100',
-    header: 'from-pink-400 via-rose-400 to-fuchsia-400',
-    stepperBg: 'bg-pink-50',
-    stepperLine: 'from-pink-400 to-rose-400',
-    stepperActivo: 'bg-gradient-to-br from-pink-400 to-rose-500 text-white shadow-pink-200 scale-110 ring-4 ring-pink-100',
-    stepperTexto: 'text-pink-600',
-    contenidoBg: 'from-pink-50/30 to-rose-50/30',
-    etapa2Icon: 'bg-pink-100 text-pink-600',
-    textoFuerte: 'text-pink-600',
-    btnPrimario: 'from-pink-500 to-rose-500 hover:from-pink-600 hover:to-rose-600 shadow-pink-200',
-  },
-  // Verde / Esmeralda
-  {
-    bg: 'from-emerald-50 via-teal-50/70 to-cyan-50',
-    blob1: 'bg-emerald-200/30',
-    blob2: 'bg-teal-200/30',
-    border: 'border-emerald-100',
-    shadow: 'shadow-emerald-100/50',
-    badge: 'bg-emerald-100/80 text-emerald-700 border-emerald-200',
-    hoverText: 'hover:text-emerald-600',
-    icon: 'text-emerald-500',
-    itemActivo: 'bg-gradient-to-r from-emerald-50 to-teal-50 border-emerald-400 shadow-md scale-[1.01]',
-    itemHover: 'hover:border-emerald-200 hover:bg-emerald-50/40',
-    fotoActivo: 'border-emerald-300 bg-emerald-100',
-    header: 'from-emerald-400 via-teal-400 to-cyan-500',
-    stepperBg: 'bg-emerald-50',
-    stepperLine: 'from-emerald-400 to-teal-400',
-    stepperActivo: 'bg-gradient-to-br from-emerald-400 to-teal-500 text-white shadow-emerald-200 scale-110 ring-4 ring-emerald-100',
-    stepperTexto: 'text-emerald-600',
-    contenidoBg: 'from-emerald-50/30 to-teal-50/30',
-    etapa2Icon: 'bg-emerald-100 text-emerald-600',
-    textoFuerte: 'text-emerald-600',
-    btnPrimario: 'from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 shadow-emerald-200',
-  },
-  // Morado
-  {
-    bg: 'from-purple-50 via-violet-50/70 to-indigo-50',
-    blob1: 'bg-purple-200/30',
-    blob2: 'bg-violet-200/30',
-    border: 'border-purple-100',
-    shadow: 'shadow-purple-100/50',
-    badge: 'bg-purple-100/80 text-purple-600 border-purple-200',
-    hoverText: 'hover:text-purple-600',
-    icon: 'text-purple-500',
-    itemActivo: 'bg-gradient-to-r from-purple-50 to-violet-50 border-purple-400 shadow-md scale-[1.01]',
-    itemHover: 'hover:border-purple-200 hover:bg-purple-50/40',
-    fotoActivo: 'border-purple-300 bg-purple-100',
-    header: 'from-purple-500 via-violet-500 to-indigo-400',
-    stepperBg: 'bg-purple-50',
-    stepperLine: 'from-purple-400 to-violet-500',
-    stepperActivo: 'bg-gradient-to-br from-purple-500 to-violet-500 text-white shadow-purple-200 scale-110 ring-4 ring-purple-100',
-    stepperTexto: 'text-purple-600',
-    contenidoBg: 'from-purple-50/30 to-violet-50/30',
-    etapa2Icon: 'bg-purple-100 text-purple-600',
-    textoFuerte: 'text-purple-600',
-    btnPrimario: 'from-purple-500 to-violet-500 hover:from-purple-600 hover:to-violet-600 shadow-purple-200',
-  },
-  // Ámbar / Naranja
-  {
-    bg: 'from-amber-50 via-orange-50/70 to-yellow-50',
-    blob1: 'bg-amber-200/30',
-    blob2: 'bg-orange-200/30',
-    border: 'border-amber-100',
-    shadow: 'shadow-amber-100/50',
-    badge: 'bg-amber-100/80 text-amber-700 border-amber-200',
-    hoverText: 'hover:text-amber-600',
-    icon: 'text-amber-500',
-    itemActivo: 'bg-gradient-to-r from-amber-50 to-orange-50 border-amber-400 shadow-md scale-[1.01]',
-    itemHover: 'hover:border-amber-200 hover:bg-amber-50/40',
-    fotoActivo: 'border-amber-300 bg-amber-100',
-    header: 'from-amber-400 via-orange-400 to-yellow-400',
-    stepperBg: 'bg-amber-50',
-    stepperLine: 'from-amber-400 to-orange-400',
-    stepperActivo: 'bg-gradient-to-br from-amber-400 to-orange-500 text-white shadow-amber-200 scale-110 ring-4 ring-amber-100',
-    stepperTexto: 'text-amber-600',
-    contenidoBg: 'from-amber-50/30 to-orange-50/30',
-    etapa2Icon: 'bg-amber-100 text-amber-600',
-    textoFuerte: 'text-amber-600',
-    btnPrimario: 'from-amber-500 to-orange-500 hover:from-amber-600 hover:to-orange-600 shadow-amber-200',
-  },
-  // Celeste / Azul
-  {
-    bg: 'from-sky-50 via-blue-50/70 to-cyan-50',
-    blob1: 'bg-sky-200/30',
-    blob2: 'bg-blue-200/30',
-    border: 'border-sky-100',
-    shadow: 'shadow-sky-100/50',
-    badge: 'bg-sky-100/80 text-sky-700 border-sky-200',
-    hoverText: 'hover:text-sky-600',
-    icon: 'text-sky-500',
-    itemActivo: 'bg-gradient-to-r from-sky-50 to-blue-50 border-sky-400 shadow-md scale-[1.01]',
-    itemHover: 'hover:border-sky-200 hover:bg-sky-50/40',
-    fotoActivo: 'border-sky-300 bg-sky-100',
-    header: 'from-sky-400 via-blue-400 to-cyan-500',
-    stepperBg: 'bg-sky-50',
-    stepperLine: 'from-sky-400 to-blue-400',
-    stepperActivo: 'bg-gradient-to-br from-sky-400 to-blue-500 text-white shadow-sky-200 scale-110 ring-4 ring-sky-100',
-    stepperTexto: 'text-sky-600',
-    contenidoBg: 'from-sky-50/30 to-blue-50/30',
-    etapa2Icon: 'bg-sky-100 text-sky-600',
-    textoFuerte: 'text-sky-600',
-    btnPrimario: 'from-sky-500 to-blue-500 hover:from-sky-600 hover:to-blue-600 shadow-sky-200',
-  },
-  // Índigo
-  {
-    bg: 'from-indigo-50 via-blue-50/70 to-violet-50',
-    blob1: 'bg-indigo-200/30',
-    blob2: 'bg-blue-200/30',
-    border: 'border-indigo-100',
-    shadow: 'shadow-indigo-100/50',
-    badge: 'bg-indigo-100/80 text-indigo-700 border-indigo-200',
-    hoverText: 'hover:text-indigo-600',
-    icon: 'text-indigo-500',
-    itemActivo: 'bg-gradient-to-r from-indigo-50 to-violet-50 border-indigo-400 shadow-md scale-[1.01]',
-    itemHover: 'hover:border-indigo-200 hover:bg-indigo-50/40',
-    fotoActivo: 'border-indigo-300 bg-indigo-100',
-    header: 'from-indigo-400 via-blue-500 to-violet-500',
-    stepperBg: 'bg-indigo-50',
-    stepperLine: 'from-indigo-400 to-violet-400',
-    stepperActivo: 'bg-gradient-to-br from-indigo-400 to-violet-500 text-white shadow-indigo-200 scale-110 ring-4 ring-indigo-100',
-    stepperTexto: 'text-indigo-600',
-    contenidoBg: 'from-indigo-50/30 to-violet-50/30',
-    etapa2Icon: 'bg-indigo-100 text-indigo-600',
-    textoFuerte: 'text-indigo-600',
-    btnPrimario: 'from-indigo-500 to-violet-500 hover:from-indigo-600 hover:to-violet-600 shadow-indigo-200',
-  },
-];
-
-// ⚙️ Asigna un color automático y siempre igual según el nombre de la fundación
-const obtenerTemaFundacion = (nombreFundacion = '') => {
-  const texto = nombreFundacion.trim().toLowerCase();
-  if (!texto) return LISTA_TEMAS[0];
-
-  let hash = 0;
-  for (let i = 0; i < texto.length; i++) {
-    hash = texto.charCodeAt(i) + ((hash << 5) - hash);
+// Convierte un color hex (#F472B6 o #F47) a rgba con transparencia
+const hexARgba = (hex, alpha = 1) => {
+  if (!hex || typeof hex !== 'string') return `rgba(244, 114, 182, ${alpha})`;
+  let limpio = hex.trim().replace('#', '');
+  if (limpio.length === 3) {
+    limpio = limpio.split('').map((c) => c + c).join('');
   }
-
-  const indice = Math.abs(hash) % LISTA_TEMAS.length;
-  return LISTA_TEMAS[indice];
+  if (limpio.length !== 6) return `rgba(244, 114, 182, ${alpha})`;
+  const r = parseInt(limpio.slice(0, 2), 16);
+  const g = parseInt(limpio.slice(2, 4), 16);
+  const b = parseInt(limpio.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 };
 
 // Helper seguro para leer fotos_hogar venga como array o string JSON desde la BD
@@ -196,8 +55,16 @@ export default function SeguimientoPostulacion() {
   
   const [postulacion, setPostulacion] = useState(null);
   const [misPostulaciones, setMisPostulaciones] = useState([]);
+  const [refugios, setRefugios] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
+
+  // Estados para agendar entrevista con la fundación (Etapa 2)
+  const [horariosFundacion, setHorariosFundacion] = useState([]);
+  const [cargandoHorarios, setCargandoHorarios] = useState(false);
+  const [mostrarSelectorCita, setMostrarSelectorCita] = useState(false);
+  const [reservandoId, setReservandoId] = useState(null);
+  const [mensajeCita, setMensajeCita] = useState(null);
 
   // Estados para subida de fotos del hogar (Etapa 2)
   const [archivosHogar, setArchivosHogar] = useState([]);
@@ -213,17 +80,55 @@ export default function SeguimientoPostulacion() {
   });
   const [subiendoDocs, setSubiendoDocs] = useState(false);
   const [mensajeDocs, setMensajeDocs] = useState(null);
+  const [aceptaConsentimientoDocs, setAceptaConsentimientoDocs] = useState(false);
+  const [modalPrivacidadAbierto, setModalPrivacidadAbierto] = useState(false);
+  const [mostrarReemplazoDocs, setMostrarReemplazoDocs] = useState(false);
 
   const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-  // Tema dinámico basado en el nombre de la fundación actual
-  const tema = obtenerTemaFundacion(postulacion?.fundacion?.nombre);
+  // Busca los colores reales de la fundación por ID o por nombre
+  const obtenerColoresRefugio = useCallback((refugioId, nombreRefugio, colorDirecto = null) => {
+    const encontrado = refugios.find((r) => {
+      const coincideId = refugioId && String(r.id || r._id) === String(refugioId);
+      const coincideNombre =
+        nombreRefugio &&
+        r.nombre_organizacion?.trim().toLowerCase() === nombreRefugio.trim().toLowerCase();
+      return coincideId || coincideNombre;
+    });
+
+    const principal =
+      colorDirecto ||
+      encontrado?.color_principal ||
+      '#F472B6';
+
+    const secundario =
+      encontrado?.color_secundario ||
+      hexARgba(principal, 0.82);
+
+    return { principal, secundario };
+  }, [refugios]);
+
+  // Colores reales de la fundación de la postulación activa
+  const coloresActuales = obtenerColoresRefugio(
+    postulacion?.refugio_id || postulacion?.fundacion?.id,
+    postulacion?.fundacion?.nombre,
+    postulacion?.fundacion?.color_principal
+  );
+  const colorBase = coloresActuales.principal;
+  const colorSecundario = coloresActuales.secundario;
+
+  const estaEnCierre = postulacion?.estado_general === 'Cierre y Contrato';
 
   // Mapeo de etapas para el Stepper visual
   const etapas = [
     { id: 1, titulo: 'Formulario', descripcion: 'Solicitud enviada', emoji: '📝' },
     { id: 2, titulo: 'Evaluación', descripcion: 'Entrevistas y visitas', emoji: '💬' },
-    { id: 3, titulo: 'Documentos', descripcion: 'Contrato y firmas', emoji: '📜' },
+    {
+      id: 3,
+      titulo: estaEnCierre ? 'En Cierre' : 'Documentos',
+      descripcion: estaEnCierre ? 'Revisión final' : 'Verificación y respaldo',
+      emoji: estaEnCierre ? '⏳' : '📜',
+    },
     { id: 4, titulo: '¡Adopción!', descripcion: 'Bienvenida a casa', emoji: '🏡' },
   ];
 
@@ -240,11 +145,9 @@ export default function SeguimientoPostulacion() {
     }
   };
 
-  // Colores cute para los badges de estado
+  // Estilos para los badges de estado
   const obtenerEstiloEstado = (estado) => {
     switch (estado) {
-      case 'Aprobada':
-        return 'bg-emerald-100 text-emerald-700 border-emerald-200';
       case 'Rechazada':
         return 'bg-rose-100 text-rose-600 border-rose-200';
       case 'En Evaluación':
@@ -260,31 +163,47 @@ export default function SeguimientoPostulacion() {
   // Helper para armar la URL de la foto
   const formatearFoto = useCallback((foto) => {
     if (!foto) return null;
-    return foto.startsWith('http') ? foto : `${apiBase}/uploads/${foto}`;
+    if (foto.startsWith('http')) return foto;
+
+    const base = apiBase.replace(/\/+$/, '');
+    const limpia = foto.replace(/\\/g, '/').replace(/^\/+/, '');
+
+    return limpia.startsWith('uploads/')
+      ? `${base}/${limpia}`
+      : `${base}/uploads/${limpia}`;
   }, [apiBase]);
 
-  // 1️⃣ Cargar TODAS las postulaciones del adoptante para mostrar el selector superior
+  // 1️⃣ Cargar TODAS las postulaciones del adoptante y el catálogo de refugios con sus colores reales
   useEffect(() => {
-    const cargarTodasLasPostulaciones = async () => {
+    const cargarInicial = async () => {
       try {
         const token = localStorage.getItem('token');
-        const respuesta = await fetch(`${apiBase}/postulaciones`, {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
+        const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
-        if (respuesta.ok) {
-          const json = await respuesta.json();
+        const [resPostulaciones, resRefugios] = await Promise.all([
+          fetch(`${apiBase}/postulaciones`, { headers }),
+          fetch(`${apiBase}/refugios`, { headers })
+        ]);
+
+        if (resPostulaciones.ok) {
+          const json = await resPostulaciones.json();
           const lista = Array.isArray(json) ? json : (json.datos || json.postulaciones || []);
           setMisPostulaciones(lista);
         }
+
+        if (resRefugios.ok) {
+          const jsonRef = await resRefugios.json();
+          const listaRef = Array.isArray(jsonRef)
+            ? jsonRef
+            : (jsonRef.datos || jsonRef.refugios || jsonRef.data || []);
+          setRefugios(listaRef);
+        }
       } catch (err) {
-        console.error("No se pudo cargar la lista de postulaciones:", err);
+        console.error('No se pudo cargar la lista de postulaciones o refugios:', err);
       }
     };
 
-    cargarTodasLasPostulaciones();
+    cargarInicial();
   }, [apiBase]);
 
   const idInvalido = !id || isNaN(Number(id));
@@ -311,8 +230,11 @@ export default function SeguimientoPostulacion() {
           if (cancelado) return;
           const dataBD = json.datos;
 
+          const refugioId = dataBD.refugio_id || dataBD.fundacion_id || null;
+
           const datosFormateados = {
             id: dataBD.id,
+            refugio_id: refugioId,
             fecha_postulacion: dataBD.fecha_postulacion,
             etapa_actual: obtenerEtapaNumerica(dataBD.estado_postulacion),
             estado_general: dataBD.estado_postulacion,
@@ -330,28 +252,34 @@ export default function SeguimientoPostulacion() {
               foto: formatearFoto(dataBD.foto_animal),
             },
             fundacion: {
+              id: refugioId,
               nombre: dataBD.nombre_refugio || 'Fundación',
-              telefono: dataBD.telefono_refugio || null
+              telefono: dataBD.telefono_refugio || null,
+              color_principal: dataBD.color_principal || dataBD.color_refugio || null
             }
           };
 
           setPostulacion(datosFormateados);
           setError(null);
+          setHorariosFundacion([]);
+          setMostrarSelectorCita(false);
+          setMensajeCita(null);
           setArchivosHogar([]);
           setPreviewsHogar([]);
           setMensajeFotos(null);
           setArchivosDoc({ carnet: null, sueldo: null, domicilio: [] });
           setMensajeDocs(null);
+          setMostrarReemplazoDocs(false);
         } else {
           const errData = await respuesta.json().catch(() => ({}));
           if (!cancelado) {
-            setError(errData.error || "No se pudo cargar la postulación");
+            setError(errData.error || 'No se pudo cargar la postulación');
           }
         }
       } catch (err) {
-        console.error("Error de red:", err);
+        console.error('Error de red:', err);
         if (!cancelado) {
-          setError("Error de conexión al servidor");
+          setError('Error de conexión al servidor');
         }
       } finally {
         if (!cancelado) {
@@ -367,13 +295,112 @@ export default function SeguimientoPostulacion() {
     };
   }, [id, apiBase, idInvalido, formatearFoto]);
 
+  // 3️⃣ Cargar horarios disponibles de la fundación + cita agendada del adoptante
+  const postulacionId = postulacion?.id;
+  const refugioId = postulacion?.refugio_id || postulacion?.fundacion?.id;
+  const etapaActual = postulacion?.etapa_actual;
+
+  const cargarHorariosFundacion = useCallback(async () => {
+    if (!refugioId || !postulacionId) return;
+
+    setCargandoHorarios(true);
+    try {
+      const token = localStorage.getItem('token');
+      const base = apiBase.replace(/\/+$/, '');
+      const res = await fetch(
+        `${base}/horarios/fundacion/${refugioId}?postulacionId=${postulacionId}`,
+        {
+          headers: { Authorization: `Bearer ${token}` }
+        }
+      );
+
+      if (res.ok) {
+        const data = await res.json();
+        setHorariosFundacion(Array.isArray(data.datos) ? data.datos : []);
+      }
+    } catch (err) {
+      console.error('Error al cargar horarios de la fundación:', err);
+    } finally {
+      setCargandoHorarios(false);
+    }
+  }, [apiBase, refugioId, postulacionId]);
+
+  useEffect(() => {
+    if (etapaActual !== 2 || !refugioId || !postulacionId) return;
+    let cancelado = false;
+
+    const cargarHorariosIniciales = async () => {
+      try {
+        const token = localStorage.getItem('token');
+        const base = apiBase.replace(/\/+$/, '');
+        const res = await fetch(
+          `${base}/horarios/fundacion/${refugioId}?postulacionId=${postulacionId}`,
+          {
+            headers: { Authorization: `Bearer ${token}` }
+          }
+        );
+
+        if (!cancelado && res.ok) {
+          const data = await res.json();
+          setHorariosFundacion(Array.isArray(data.datos) ? data.datos : []);
+        }
+      } catch (err) {
+        console.error('Error al cargar horarios de la fundación:', err);
+      }
+    };
+
+    cargarHorariosIniciales();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [etapaActual, refugioId, postulacionId, apiBase]);
+
+  const handleReservarHorario = async (horarioId) => {
+    if (!postulacion?.id) return;
+    setReservandoId(horarioId);
+    setMensajeCita(null);
+
+    try {
+      const token = localStorage.getItem('token');
+      const base = apiBase.replace(/\/+$/, '');
+      const res = await fetch(`${base}/horarios/reservar/${horarioId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({ postulacion_id: postulacion.id })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMensajeCita({ tipo: 'error', texto: data.error || 'No se pudo agendar ese horario.' });
+        await cargarHorariosFundacion();
+        return;
+      }
+
+      setMensajeCita({ tipo: 'ok', texto: '¡Entrevista agendada! La fundación ya puede ver tu reserva.' });
+      setMostrarSelectorCita(false);
+      await cargarHorariosFundacion();
+    } catch {
+      setMensajeCita({ tipo: 'error', texto: 'Error de conexión al agendar la entrevista.' });
+    } finally {
+      setReservandoId(null);
+    }
+  };
+
   const handleCambiarPostulacion = (nuevoId) => {
     if (Number(nuevoId) === Number(id)) return;
+    setHorariosFundacion([]);
+    setMostrarSelectorCita(false);
+    setMensajeCita(null);
     setArchivosHogar([]);
     setPreviewsHogar([]);
     setMensajeFotos(null);
     setArchivosDoc({ carnet: null, sueldo: null, domicilio: [] });
     setMensajeDocs(null);
+    setMostrarReemplazoDocs(false);
     setError(null);
     setCargando(true);
     navigate(`../${nuevoId}`, { relative: 'path', replace: true });
@@ -382,13 +409,11 @@ export default function SeguimientoPostulacion() {
   const handleAgendar = () => {
     const raw = postulacion?.fundacion?.telefono;
     if (!raw) {
-      alert("La fundación aún no ha configurado su número de contacto. Por favor revisa tu correo.");
+      alert('La fundación aún no ha configurado su número de contacto. Por favor revisa tu correo.');
       return;
     }
 
-    // Deja solo dígitos (quita +, espacios, guiones, etc.)
     let numero = String(raw).replace(/\D/g, '');
-    // Si en Chile guardaron solo 9 dígitos (ej. 912345678), agrega el 56
     if (numero.length === 9 && numero.startsWith('9')) {
       numero = `56${numero}`;
     }
@@ -397,7 +422,7 @@ export default function SeguimientoPostulacion() {
     window.open(`https://wa.me/${numero}?text=${encodeURIComponent(mensaje)}`, '_blank');
   };
 
-  // 📸 Handlers para subir fotos del hogar en Etapa 2
+  // Handlers para subir fotos del hogar en Etapa 2
   const handleSeleccionarFotosHogar = (e) => {
     const files = Array.from(e.target.files || []);
     if (!files.length) return;
@@ -464,7 +489,7 @@ export default function SeguimientoPostulacion() {
         texto: '¡Fotos enviadas! La fundación ya puede revisarlas en tu solicitud.'
       });
     } catch (err) {
-      console.error("Error subiendo fotos del hogar:", err);
+      console.error('Error subiendo fotos del hogar:', err);
       setMensajeFotos({
         tipo: 'error',
         texto: err.message || 'Hubo un problema al subir las fotos. Intenta nuevamente.'
@@ -474,7 +499,7 @@ export default function SeguimientoPostulacion() {
     }
   };
 
-  // 📄 Handler para subir documentos KYC en Etapa 3
+  // Handler para subir documentos KYC en Etapa 3
   const handleSubirDocumentosKYC = async (e) => {
     e.preventDefault();
     if (!postulacion) return;
@@ -545,7 +570,7 @@ export default function SeguimientoPostulacion() {
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-pink-50 via-sky-50 to-purple-50 p-4">
         <div className="bg-white/90 backdrop-blur-md p-8 rounded-3xl border-2 border-pink-100 shadow-lg text-center max-w-md w-full">
           <div className="text-4xl mb-3">😿</div>
-          <p className="text-rose-500 font-extrabold mb-4">{error || "Postulación no encontrada"}</p>
+          <p className="text-rose-500 font-extrabold mb-4">{error || 'Postulación no encontrada'}</p>
           <button 
             onClick={() => navigate(-1)} 
             className="px-6 py-2.5 bg-pink-500 hover:bg-pink-600 text-white rounded-2xl font-bold text-sm transition shadow-md shadow-pink-200"
@@ -558,34 +583,55 @@ export default function SeguimientoPostulacion() {
   }
 
   return (
-    <div className={`min-h-screen bg-gradient-to-br ${tema.bg} font-sans text-slate-700 p-4 sm:p-6 md:p-10 relative overflow-x-hidden transition-colors duration-500`}>
-      
-      {/* Decoración de fondo suave */}
-      <div className={`fixed top-10 left-10 w-64 h-64 ${tema.blob1} rounded-full blur-3xl pointer-events-none -z-10 transition-colors duration-500`}></div>
-      <div className={`fixed bottom-10 right-10 w-72 h-72 ${tema.blob2} rounded-full blur-3xl pointer-events-none -z-10 transition-colors duration-500`}></div>
+    <div
+      className="min-h-screen font-sans text-slate-700 p-4 sm:p-6 lg:p-8 relative overflow-x-hidden transition-colors duration-500 flex flex-col"
+      style={{
+        background: `linear-gradient(135deg, ${hexARgba(colorBase, 0.12)}, #f8fafc 50%, ${hexARgba(colorBase, 0.16)})`
+      }}
+    >
+      {/* Decoración de fondo suave con el color de la fundación */}
+      <div
+        className="fixed top-10 left-10 w-64 h-64 rounded-full blur-3xl pointer-events-none -z-10 transition-colors duration-500"
+        style={{ backgroundColor: hexARgba(colorBase, 0.22) }}
+      ></div>
+      <div
+        className="fixed bottom-10 right-10 w-72 h-72 rounded-full blur-3xl pointer-events-none -z-10 transition-colors duration-500"
+        style={{ backgroundColor: hexARgba(colorBase, 0.18) }}
+      ></div>
 
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="w-full max-w-7xl mx-auto space-y-6 flex-1 flex flex-col">
         
         {/* BOTÓN VOLVER */}
         <div className="flex items-center justify-between">
           <button 
             onClick={() => navigate(-1)}
-            className={`inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-white/80 hover:bg-white text-slate-600 ${tema.hoverText} font-bold text-sm border ${tema.border} shadow-sm transition-all`}
+            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-white/90 hover:bg-white text-slate-700 font-bold text-sm border shadow-sm transition-all cursor-pointer"
+            style={{ borderColor: hexARgba(colorBase, 0.35) }}
           >
-            <ArrowLeft className="w-4 h-4" /> Volver
+            <ArrowLeft className="w-4 h-4" style={{ color: colorBase }} /> Volver
           </button>
 
-          <span className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold border ${tema.badge}`}>
-            <Sparkles className="w-3.5 h-3.5" /> Seguimiento en vivo
+          <span
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs sm:text-sm font-extrabold border"
+            style={{
+              backgroundColor: hexARgba(colorBase, 0.14),
+              color: colorBase,
+              borderColor: hexARgba(colorBase, 0.35)
+            }}
+          >
+            <Sparkles className="w-4 h-4" /> Seguimiento en vivo
           </span>
         </div>
 
-        {/* 🐾 SELECTOR DE TODAS MIS POSTULACIONES */}
+        {/* SELECTOR DE TODAS MIS POSTULACIONES (CADA TARJETA CON EL COLOR DE SU FUNDACIÓN) */}
         {misPostulaciones.length > 0 && (
-          <div className={`bg-white/80 backdrop-blur-md rounded-3xl p-4 sm:p-5 border-2 ${tema.border} shadow-sm`}>
+          <div
+            className="bg-white/85 backdrop-blur-md rounded-3xl p-5 sm:p-6 border-2 shadow-sm"
+            style={{ borderColor: hexARgba(colorBase, 0.28) }}
+          >
             <div className="flex items-center justify-between mb-3 px-1">
               <h2 className="text-xs sm:text-sm font-extrabold text-slate-700 flex items-center gap-2">
-                <PawPrint className={`w-4 h-4 ${tema.icon}`} />
+                <PawPrint className="w-4 h-4" style={{ color: colorBase }} />
                 Tus Postulaciones ({misPostulaciones.length})
               </h2>
               <span className="text-[11px] font-semibold text-slate-400">
@@ -593,24 +639,36 @@ export default function SeguimientoPostulacion() {
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
               {misPostulaciones.map((item) => {
                 const esActual = Number(item.id) === Number(id);
                 const fotoItem = formatearFoto(item.foto_animal);
+                const { principal: colorTarjeta } = obtenerColoresRefugio(
+                  item.refugio_id || item.fundacion_id,
+                  item.nombre_refugio,
+                  item.color_principal || item.color_refugio
+                );
+                const esAprobada = item.estado_postulacion === 'Aprobada';
 
                 return (
                   <button
                     key={item.id}
                     onClick={() => handleCambiarPostulacion(item.id)}
-                    className={`flex items-center gap-3 p-3 rounded-2xl border-2 text-left transition-all cursor-pointer ${
-                      esActual
-                        ? tema.itemActivo
-                        : `bg-white/90 border-slate-100 ${tema.itemHover}`
+                    className={`flex items-center gap-3 p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer ${
+                      esActual ? 'shadow-md scale-[1.01]' : 'hover:shadow-sm'
                     }`}
+                    style={{
+                      backgroundColor: esActual ? hexARgba(colorTarjeta, 0.14) : '#ffffff',
+                      borderColor: esActual ? colorTarjeta : hexARgba(colorTarjeta, 0.32)
+                    }}
                   >
-                    <div className={`w-12 h-12 rounded-2xl overflow-hidden flex items-center justify-center text-xl shrink-0 border-2 ${
-                      esActual ? tema.fotoActivo : 'border-slate-100 bg-slate-50'
-                    }`}>
+                    <div
+                      className="w-12 h-12 rounded-2xl overflow-hidden flex items-center justify-center text-xl shrink-0 border-2"
+                      style={{
+                        borderColor: colorTarjeta,
+                        backgroundColor: hexARgba(colorTarjeta, 0.14)
+                      }}
+                    >
                       {fotoItem ? (
                         <img src={fotoItem} alt={item.nombre_animal} className="w-full h-full object-cover" />
                       ) : (
@@ -621,10 +679,26 @@ export default function SeguimientoPostulacion() {
                       <p className="font-extrabold text-sm text-slate-800 truncate">
                         {item.nombre_animal || 'Mascota'}
                       </p>
-                      <p className="text-[11px] text-slate-500 truncate mb-1">
+                      <p
+                        className="text-[11px] font-bold truncate mb-1"
+                        style={{ color: colorTarjeta }}
+                      >
                         {item.nombre_refugio || 'Fundación'}
                       </p>
-                      <span className={`inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${obtenerEstiloEstado(item.estado_postulacion)}`}>
+                      <span
+                        className={`inline-block text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${
+                          esAprobada ? '' : obtenerEstiloEstado(item.estado_postulacion)
+                        }`}
+                        style={
+                          esAprobada
+                            ? {
+                                backgroundColor: hexARgba(colorTarjeta, 0.15),
+                                color: colorTarjeta,
+                                borderColor: hexARgba(colorTarjeta, 0.35)
+                              }
+                            : undefined
+                        }
+                      >
                         {item.estado_postulacion}
                       </span>
                     </div>
@@ -635,47 +709,66 @@ export default function SeguimientoPostulacion() {
           </div>
         )}
 
-        {/* 💖 TARJETA PRINCIPAL DE SEGUIMIENTO */}
-        <div className={`bg-white/95 backdrop-blur-md rounded-[2rem] sm:rounded-[2.5rem] border-2 ${tema.border} shadow-xl ${tema.shadow} overflow-hidden`}>
-          
-          {/* HEADER DE LA POSTULACIÓN */}
-          <div className={`bg-gradient-to-r ${tema.header} p-6 sm:p-8 text-white flex flex-col md:flex-row items-center gap-5 sm:gap-6 relative transition-all duration-500`}>
-            <div className="w-24 h-24 sm:w-28 sm:h-28 bg-white/30 rounded-3xl border-4 border-white/60 flex items-center justify-center text-4xl shadow-lg shrink-0 overflow-hidden">
+        {/* TARJETA PRINCIPAL DE SEGUIMIENTO AMPLIADA */}
+        <div
+          className="bg-white/95 backdrop-blur-md rounded-[2rem] sm:rounded-[2.5rem] border-2 shadow-xl overflow-hidden flex-1 flex flex-col min-h-[72vh]"
+          style={{
+            borderColor: hexARgba(colorBase, 0.35),
+            boxShadow: `0 20px 25px -5px ${hexARgba(colorBase, 0.15)}`
+          }}
+        >
+          {/* HEADER DE LA POSTULACIÓN CON EL COLOR DE LA FUNDACIÓN */}
+          <div
+            className="p-6 sm:p-8 lg:px-12 lg:py-9 text-white flex flex-col md:flex-row items-center gap-5 sm:gap-6 relative transition-all duration-500"
+            style={{
+              background: `linear-gradient(135deg, ${colorBase}, ${colorSecundario})`
+            }}
+          >
+            <div className="w-24 h-24 sm:w-28 sm:h-28 bg-white/30 rounded-3xl border-4 border-white/70 flex items-center justify-center text-4xl shadow-lg shrink-0 overflow-hidden">
               {postulacion.mascota.foto ? (
                 <img src={postulacion.mascota.foto} alt="Mascota" className="w-full h-full object-cover" />
               ) : (
-                "🐶"
+                '🐶'
               )}
             </div>
 
             <div className="text-center md:text-left">
-              <span className="inline-block px-3 py-1 rounded-full bg-white/20 text-[11px] font-bold tracking-wide uppercase mb-2 backdrop-blur-sm">
+              <span className="inline-block px-3 py-1 rounded-full bg-white/25 text-[11px] font-bold tracking-wide uppercase mb-2 backdrop-blur-sm">
                 Postulación #{postulacion.id}
               </span>
-              <h1 className="text-2xl sm:text-3xl font-black mb-1 drop-shadow-sm">
+              <h1 className="text-2xl sm:text-4xl font-black mb-1 drop-shadow-sm">
                 {postulacion.mascota.nombre}
               </h1>
-              <p className="text-white/90 font-semibold text-sm flex items-center gap-1.5 justify-center md:justify-start">
+              <p className="text-white/95 font-semibold text-sm sm:text-base flex items-center gap-1.5 justify-center md:justify-start">
                 <Heart className="w-4 h-4 fill-white/40" /> {postulacion.fundacion.nombre}
               </p>
             </div>
 
             <div className="md:ml-auto mt-2 md:mt-0 text-center md:text-right">
-              <div className="inline-block px-5 py-2.5 bg-white/25 rounded-2xl backdrop-blur-md border border-white/40 shadow-sm">
+              <div className="inline-block px-6 py-3 bg-white/25 rounded-2xl backdrop-blur-md border border-white/40 shadow-sm">
                 <p className="text-[11px] text-white/90 font-bold uppercase tracking-wider">Estado Actual</p>
-                <p className="text-base sm:text-lg font-black text-white">{postulacion.estado_general}</p>
+                <p className="text-base sm:text-xl font-black text-white">{postulacion.estado_general}</p>
               </div>
             </div>
           </div>
 
           {/* STEPPER VISUAL (LÍNEA DE TIEMPO) */}
-          <div className={`p-6 sm:p-8 border-b ${tema.border} bg-white`}>
+          <div
+            className="p-6 sm:p-8 lg:px-12 border-b bg-white"
+            style={{ borderColor: hexARgba(colorBase, 0.22) }}
+          >
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 relative">
               {/* Línea conectora de fondo (solo visible en desktop) */}
-              <div className={`hidden sm:block absolute top-6 left-12 right-12 h-1.5 ${tema.stepperBg} rounded-full -z-0`}>
+              <div
+                className="hidden sm:block absolute top-6 left-12 right-12 h-1.5 rounded-full -z-0"
+                style={{ backgroundColor: hexARgba(colorBase, 0.16) }}
+              >
                 <div 
-                  className={`h-full bg-gradient-to-r ${tema.stepperLine} rounded-full transition-all duration-500`}
-                  style={{ width: `${((postulacion.etapa_actual - 1) / (etapas.length - 1)) * 100}%` }}
+                  className="h-full rounded-full transition-all duration-500"
+                  style={{
+                    width: `${((postulacion.etapa_actual - 1) / (etapas.length - 1)) * 100}%`,
+                    backgroundColor: colorBase
+                  }}
                 ></div>
               </div>
               
@@ -685,18 +778,33 @@ export default function SeguimientoPostulacion() {
 
                 return (
                   <div key={etapa.id} className="flex flex-col items-center text-center relative z-10">
-                    <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-extrabold text-lg mb-2.5 shadow-sm transition-all duration-300 ${
-                      completado 
-                        ? 'bg-emerald-400 text-white shadow-emerald-200' 
-                        : activo 
-                          ? tema.stepperActivo
-                          : 'bg-slate-100 text-slate-400'
-                    }`}>
+                    <div
+                      className={`w-12 h-12 rounded-2xl flex items-center justify-center font-extrabold text-lg mb-2.5 shadow-sm transition-all duration-300 ${
+                        completado
+                          ? 'text-white'
+                          : activo
+                            ? 'text-white scale-110'
+                            : 'bg-slate-100 text-slate-400'
+                      }`}
+                      style={
+                        completado
+                          ? { backgroundColor: colorBase }
+                          : activo
+                            ? {
+                                backgroundColor: colorBase,
+                                boxShadow: `0 0 0 4px ${hexARgba(colorBase, 0.22)}`
+                              }
+                            : undefined
+                      }
+                    >
                       {completado ? <CheckCircle className="w-6 h-6" /> : <span>{etapa.emoji}</span>}
                     </div>
-                    <h3 className={`font-extrabold text-xs sm:text-sm ${
-                      activo ? tema.stepperTexto : completado ? 'text-slate-700' : 'text-slate-400'
-                    }`}>
+                    <h3
+                      className={`font-extrabold text-xs sm:text-sm ${
+                        completado ? 'text-slate-700' : !activo ? 'text-slate-400' : ''
+                      }`}
+                      style={activo ? { color: colorBase } : undefined}
+                    >
                       {etapa.titulo}
                     </h3>
                     <p className="text-[11px] text-slate-400 mt-0.5 leading-tight">
@@ -709,28 +817,41 @@ export default function SeguimientoPostulacion() {
           </div>
 
           {/* CONTENIDO DINÁMICO SEGÚN LA ETAPA */}
-          <div className={`p-6 sm:p-8 bg-gradient-to-b ${tema.contenidoBg}`}>
-            
+          <div
+            className="flex-1 p-6 sm:p-8 lg:p-12 flex flex-col"
+            style={{
+              background: `linear-gradient(to bottom, ${hexARgba(colorBase, 0.06)}, rgba(255,255,255,0.4))`
+            }}
+          >
             {/* VISTA ETAPA 1: Formulario */}
             {postulacion.etapa_actual === 1 && (
-              <div className="text-center py-6 sm:py-8">
+              <div className="text-center my-auto py-8">
                 {postulacion.estado_general === 'Rechazada' ? (
-                  <div className="bg-white p-6 sm:p-8 rounded-3xl border border-rose-100 shadow-sm max-w-lg mx-auto">
-                    <div className="w-14 h-14 bg-rose-50 text-rose-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                      <AlertCircle className="w-8 h-8" />
+                  <div className="bg-white p-8 sm:p-10 rounded-3xl border border-rose-100 shadow-sm max-w-2xl mx-auto">
+                    <div className="w-16 h-16 bg-rose-50 text-rose-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
+                      <AlertCircle className="w-9 h-9" />
                     </div>
                     <h3 className="text-xl sm:text-2xl font-black text-slate-800 mb-2">Postulación Rechazada</h3>
-                    <p className="text-sm text-slate-500 leading-relaxed">
+                    <p className="text-sm sm:text-base text-slate-500 leading-relaxed">
                       Lamentablemente, la fundación ha decidido no avanzar con tu solicitud en esta ocasión. Revisa tu correo electrónico, donde te enviaron el motivo de la decisión.
                     </p>
                   </div>
                 ) : (
-                  <div className="bg-white p-6 sm:p-8 rounded-3xl border border-sky-100 shadow-sm max-w-lg mx-auto">
-                    <div className="w-14 h-14 bg-sky-50 text-sky-500 rounded-2xl flex items-center justify-center mx-auto mb-4">
-                      <Clock className="w-8 h-8" />
+                  <div
+                    className="bg-white p-8 sm:p-10 rounded-3xl border shadow-sm max-w-2xl mx-auto"
+                    style={{ borderColor: hexARgba(colorBase, 0.25) }}
+                  >
+                    <div
+                      className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4"
+                      style={{
+                        backgroundColor: hexARgba(colorBase, 0.14),
+                        color: colorBase
+                      }}
+                    >
+                      <Clock className="w-9 h-9" />
                     </div>
                     <h3 className="text-xl sm:text-2xl font-black text-slate-800 mb-2">Formulario en Revisión 💌</h3>
-                    <p className="text-sm text-slate-500 leading-relaxed">
+                    <p className="text-sm sm:text-base text-slate-500 leading-relaxed">
                       La fundación está leyendo tus respuestas con mucho cariño. Si cumples con el perfil inicial, avanzaremos a la etapa de evaluación. ¡Atento a tu correo!
                     </p>
                   </div>
@@ -745,108 +866,394 @@ export default function SeguimientoPostulacion() {
               const comiteOk = Boolean(postulacion.aprobacion_comite);
               const fotosGuardadas = Array.isArray(postulacion.fotos_hogar) ? postulacion.fotos_hogar : [];
 
+              const citaAgendada = horariosFundacion.find(
+                (h) => String(h.postulacion_id) === String(postulacion.id)
+              );
+              const horariosLibres = horariosFundacion.filter((h) => h.disponible);
+
+              const formatearBloqueCita = (h) => {
+                const soloFecha = String(h.fecha || '').split('T')[0];
+                const [anio, mes, dia] = soloFecha.split('-');
+                const fechaTexto =
+                  anio && mes && dia
+                    ? new Date(Number(anio), Number(mes) - 1, Number(dia)).toLocaleDateString('es-CL', {
+                        weekday: 'short',
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })
+                    : soloFecha;
+                const horaTexto = String(h.hora || '').slice(0, 5);
+                return { fechaTexto, horaTexto };
+              };
+
               return (
-                <div className="space-y-5">
+                <div className="space-y-6">
                   <div className="flex items-center gap-3">
-                    <div className={`p-3 rounded-2xl ${tema.etapa2Icon}`}>
+                    <div
+                      className="p-3.5 rounded-2xl"
+                      style={{
+                        backgroundColor: hexARgba(colorBase, 0.15),
+                        color: colorBase
+                      }}
+                    >
                       <Video className="w-6 h-6" />
                     </div>
                     <div>
-                      <h3 className="text-lg sm:text-xl font-black text-slate-800">Evaluación y Entrevistas</h3>
+                      <h3 className="text-lg sm:text-2xl font-black text-slate-800">Evaluación y Entrevistas</h3>
                       <p className="text-xs sm:text-sm text-slate-500 font-medium">Etapa 2: Conociéndonos mejor</p>
                     </div>
                   </div>
 
                   {/* Checklist en vivo */}
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className={`p-4 rounded-2xl border bg-white flex items-center gap-3 ${entrevistaOk ? 'border-emerald-200 bg-emerald-50/40' : tema.border}`}>
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${entrevistaOk ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400'}`}>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div
+                      className="p-5 rounded-2xl border bg-white flex items-center gap-3.5"
+                      style={
+                        entrevistaOk
+                          ? { borderColor: hexARgba(colorBase, 0.45), backgroundColor: hexARgba(colorBase, 0.08) }
+                          : { borderColor: hexARgba(colorBase, 0.25) }
+                      }
+                    >
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                          !entrevistaOk ? 'bg-slate-100 text-slate-400' : ''
+                        }`}
+                        style={
+                          entrevistaOk
+                            ? { backgroundColor: hexARgba(colorBase, 0.16), color: colorBase }
+                            : undefined
+                        }
+                      >
                         {entrevistaOk ? <CheckCircle className="w-5 h-5" /> : <Video className="w-5 h-5" />}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-slate-800">1. Entrevista</p>
-                        <p className={`text-[11px] font-bold ${entrevistaOk ? 'text-emerald-600' : 'text-amber-600'}`}>
-                          {entrevistaOk ? 'Completada' : 'Por coordinar'}
+                        <p className="text-xs sm:text-sm font-extrabold text-slate-800">1. Entrevista</p>
+                        <p
+                          className={`text-xs font-bold ${
+                            !entrevistaOk ? (citaAgendada ? 'text-sky-600' : 'text-amber-600') : ''
+                          }`}
+                          style={entrevistaOk ? { color: colorBase } : undefined}
+                        >
+                          {entrevistaOk ? 'Completada' : citaAgendada ? 'Agendada' : 'Por coordinar'}
                         </p>
                       </div>
                     </div>
 
-                    <div className={`p-4 rounded-2xl border bg-white flex items-center gap-3 ${visitaOk ? 'border-emerald-200 bg-emerald-50/40' : tema.border}`}>
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${visitaOk ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400'}`}>
+                    <div
+                      className="p-5 rounded-2xl border bg-white flex items-center gap-3.5"
+                      style={
+                        visitaOk
+                          ? { borderColor: hexARgba(colorBase, 0.45), backgroundColor: hexARgba(colorBase, 0.08) }
+                          : { borderColor: hexARgba(colorBase, 0.25) }
+                      }
+                    >
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                          !visitaOk ? 'bg-slate-100 text-slate-400' : ''
+                        }`}
+                        style={
+                          visitaOk
+                            ? { backgroundColor: hexARgba(colorBase, 0.16), color: colorBase }
+                            : undefined
+                        }
+                      >
                         {visitaOk ? <CheckCircle className="w-5 h-5" /> : <Home className="w-5 h-5" />}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-slate-800">2. Hogar / Fotos</p>
-                        <p className={`text-[11px] font-bold ${visitaOk ? 'text-emerald-600' : fotosGuardadas.length > 0 ? 'text-sky-600' : 'text-amber-600'}`}>
+                        <p className="text-xs sm:text-sm font-extrabold text-slate-800">2. Hogar / Fotos</p>
+                        <p
+                          className={`text-xs font-bold ${
+                            !visitaOk ? (fotosGuardadas.length > 0 ? 'text-sky-600' : 'text-amber-600') : ''
+                          }`}
+                          style={visitaOk ? { color: colorBase } : undefined}
+                        >
                           {visitaOk ? 'Verificado' : fotosGuardadas.length > 0 ? 'En revisión' : 'Pendiente'}
                         </p>
                       </div>
                     </div>
 
-                    <div className={`p-4 rounded-2xl border bg-white flex items-center gap-3 ${comiteOk ? 'border-emerald-200 bg-emerald-50/40' : tema.border}`}>
-                      <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${comiteOk ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-400'}`}>
+                    <div
+                      className="p-5 rounded-2xl border bg-white flex items-center gap-3.5"
+                      style={
+                        comiteOk
+                          ? { borderColor: hexARgba(colorBase, 0.45), backgroundColor: hexARgba(colorBase, 0.08) }
+                          : { borderColor: hexARgba(colorBase, 0.25) }
+                      }
+                    >
+                      <div
+                        className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
+                          !comiteOk ? 'bg-slate-100 text-slate-400' : ''
+                        }`}
+                        style={
+                          comiteOk
+                            ? { backgroundColor: hexARgba(colorBase, 0.16), color: colorBase }
+                            : undefined
+                        }
+                      >
                         {comiteOk ? <CheckCircle className="w-5 h-5" /> : <ShieldCheck className="w-5 h-5" />}
                       </div>
                       <div className="min-w-0">
-                        <p className="text-xs font-extrabold text-slate-800">3. Comité</p>
-                        <p className={`text-[11px] font-bold ${comiteOk ? 'text-emerald-600' : 'text-slate-400'}`}>
+                        <p className="text-xs sm:text-sm font-extrabold text-slate-800">3. Comité</p>
+                        <p
+                          className={`text-xs font-bold ${!comiteOk ? 'text-slate-400' : ''}`}
+                          style={comiteOk ? { color: colorBase } : undefined}
+                        >
                           {comiteOk ? 'Aprobado' : 'En espera'}
                         </p>
                       </div>
                     </div>
                   </div>
 
-                  {/* Paso 1: Entrevista */}
-                  <div className={`bg-white p-5 sm:p-6 rounded-3xl border ${tema.border} shadow-sm space-y-4`}>
+                  {/* Paso 1: Entrevista y disponibilidad compartida */}
+                  <div
+                    className="bg-white p-6 sm:p-7 rounded-3xl border shadow-sm space-y-4"
+                    style={{ borderColor: hexARgba(colorBase, 0.25) }}
+                  >
                     <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-extrabold text-sm sm:text-base text-slate-800 flex items-center gap-2">
-                        <Calendar className={`w-4 h-4 ${tema.icon}`} />
+                      <h4 className="font-extrabold text-base sm:text-lg text-slate-800 flex items-center gap-2">
+                        <Calendar className="w-5 h-5" style={{ color: colorBase }} />
                         Paso 1: Coordinar entrevista
                       </h4>
-                      {entrevistaOk && (
-                        <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
+                      {entrevistaOk ? (
+                        <span
+                          className="text-xs font-extrabold px-3 py-1 rounded-full"
+                          style={{ backgroundColor: hexARgba(colorBase, 0.16), color: colorBase }}
+                        >
                           Listo ✓
                         </span>
-                      )}
+                      ) : citaAgendada ? (
+                        <span className="text-xs font-extrabold px-3 py-1 rounded-full bg-sky-100 text-sky-700">
+                          Hora reservada
+                        </span>
+                      ) : null}
                     </div>
 
-                    <p className="text-sm text-slate-600 leading-relaxed">
-                      ¡Felicidades! Tu formulario inicial fue aprobado. Coordina una breve llamada o videollamada para conocerte mejor y conversar sobre los cuidados de <strong className={tema.textoFuerte}>{postulacion.mascota.nombre}</strong>.
+                    <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
+                      ¡Felicidades! Tu formulario inicial fue aprobado. Revisa los horarios disponibles publicados por la fundación y elige el que mejor se adapte a tu agenda para conversar sobre los cuidados de{' '}
+                      <strong style={{ color: colorBase }}>{postulacion.mascota.nombre}</strong>.
                     </p>
 
-                    {!entrevistaOk && (
-                      <div className="flex flex-col sm:flex-row gap-3">
-                        <button 
-                          onClick={handleAgendar} 
-                          className={`flex-1 bg-gradient-to-r ${tema.btnPrimario} text-white py-3.5 px-6 rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all shadow-md cursor-pointer`}
+                    {/* Tarjeta con la entrevista ya agendada (con el color de la fundación) */}
+                    {citaAgendada && (() => {
+                      const { fechaTexto, horaTexto } = formatearBloqueCita(citaAgendada);
+                      return (
+                        <div
+                          className="p-4 sm:p-5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                          style={{
+                            backgroundColor: hexARgba(colorBase, 0.1),
+                            borderColor: hexARgba(colorBase, 0.35)
+                          }}
                         >
-                          <Calendar className="w-4 h-4" /> Agendar Videollamada
+                          <div className="flex items-center gap-3.5">
+                            <div
+                              className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0"
+                              style={{
+                                backgroundColor: hexARgba(colorBase, 0.18),
+                                color: colorBase
+                              }}
+                            >
+                              <CheckCircle className="w-5 h-5" />
+                            </div>
+                            <div>
+                              <p
+                                className="text-[11px] font-extrabold uppercase tracking-wide"
+                                style={{ color: colorBase }}
+                              >
+                                Entrevista confirmada con {postulacion.fundacion.nombre}
+                              </p>
+                              <p className="text-sm sm:text-base font-black text-slate-800 capitalize">
+                                {fechaTexto} · {horaTexto} hrs
+                              </p>
+                              {citaAgendada.link_videollamada && (
+                                <a
+                                  href={citaAgendada.link_videollamada}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="text-xs font-bold underline mt-0.5 inline-block"
+                                  style={{ color: colorBase }}
+                                >
+                                  Unirse a la videollamada ↗
+                                </a>
+                              )}
+                            </div>
+                          </div>
+
+                          {!entrevistaOk && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setMostrarSelectorCita((prev) => !prev);
+                                cargarHorariosFundacion();
+                              }}
+                              className="px-4 py-2.5 rounded-xl bg-white border font-extrabold text-xs transition hover:opacity-90 cursor-pointer shrink-0"
+                              style={{
+                                borderColor: hexARgba(colorBase, 0.4),
+                                color: colorBase
+                              }}
+                            >
+                              {mostrarSelectorCita ? 'Cerrar horarios' : 'Reagendar hora'}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })()}
+
+                    {/* Botones principales cuando aún no reserva */}
+                    {!entrevistaOk && !citaAgendada && (
+                      <div className="flex flex-col sm:flex-row gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMostrarSelectorCita((prev) => !prev);
+                            cargarHorariosFundacion();
+                          }}
+                          className="flex-1 text-white py-3.5 px-6 rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all shadow-md hover:opacity-95 cursor-pointer"
+                          style={{ backgroundColor: colorBase }}
+                        >
+                          <Calendar className="w-4 h-4" />
+                          {mostrarSelectorCita
+                            ? 'Ocultar horarios'
+                            : `Agendar Videollamada${horariosLibres.length > 0 ? ` (${horariosLibres.length})` : ''}`}
                         </button>
-                        <button 
-                          onClick={handleAgendar} 
+                        <button
+                          type="button"
+                          onClick={handleAgendar}
                           className="flex-1 bg-sky-50 hover:bg-sky-100 text-sky-700 border-2 border-sky-200 py-3.5 px-6 rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all cursor-pointer"
                         >
                           Contactar por WhatsApp
                         </button>
                       </div>
                     )}
+
+                    {/* Panel desplegable con los bloques disponibles de la fundación */}
+                    {!entrevistaOk && mostrarSelectorCita && (
+                      <div className="p-4 sm:p-5 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-xs font-extrabold text-slate-700 uppercase tracking-wide">
+                              Horarios disponibles de la fundación ({horariosLibres.length})
+                            </p>
+                            <p className="text-[11px] text-slate-400">
+                              Selecciona un bloque libre; la fundación verá tu reserva al instante
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setMostrarSelectorCita(false)}
+                            className="p-1.5 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60 transition cursor-pointer"
+                          >
+                            <X className="w-4 h-4" />
+                          </button>
+                        </div>
+
+                        {cargandoHorarios ? (
+                          <div className="flex items-center justify-center gap-2 py-5 text-xs font-bold text-slate-500">
+                            <Loader2 className="w-4 h-4 animate-spin" /> Cargando disponibilidad...
+                          </div>
+                        ) : horariosLibres.length === 0 ? (
+                          <div className="bg-white p-4 rounded-xl border border-dashed border-slate-200 text-center space-y-2">
+                            <p className="text-xs text-slate-500 font-medium">
+                              La fundación aún no ha publicado bloques disponibles o ya fueron tomados.
+                            </p>
+                            <button
+                              type="button"
+                              onClick={handleAgendar}
+                              className="text-xs font-extrabold hover:underline cursor-pointer"
+                              style={{ color: colorBase }}
+                            >
+                              Proponer un horario por WhatsApp ↗
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5">
+                              {horariosLibres.map((h) => {
+                                const { fechaTexto, horaTexto } = formatearBloqueCita(h);
+                                const estaReservando = reservandoId === h.id;
+                                return (
+                                  <button
+                                    key={h.id}
+                                    type="button"
+                                    disabled={estaReservando}
+                                    onClick={() => handleReservarHorario(h.id)}
+                                    className="p-3 rounded-xl bg-white border hover:shadow-md transition text-left flex items-center justify-between gap-2 cursor-pointer disabled:opacity-50"
+                                    style={{ borderColor: hexARgba(colorBase, 0.3) }}
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-extrabold text-slate-800 capitalize truncate">
+                                        {fechaTexto}
+                                      </p>
+                                      <p className="text-xs font-bold" style={{ color: colorBase }}>
+                                        {horaTexto} hrs
+                                      </p>
+                                    </div>
+                                    <span
+                                      className="text-[11px] font-extrabold px-2.5 py-1 rounded-lg text-white shrink-0"
+                                      style={{ backgroundColor: colorBase }}
+                                    >
+                                      {estaReservando ? '...' : 'Elegir'}
+                                    </span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+
+                            <div className="pt-1 flex justify-end">
+                              <button
+                                type="button"
+                                onClick={handleAgendar}
+                                className="text-[11px] font-bold text-slate-500 hover:underline transition cursor-pointer"
+                              >
+                                ¿Ningún horario te acomoda? Coordina por WhatsApp ↗
+                              </button>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    {mensajeCita && (
+                      <div
+                        className={`text-xs sm:text-sm font-bold p-3 rounded-xl border ${
+                          mensajeCita.tipo !== 'ok' ? 'bg-rose-50 text-rose-600 border-rose-200' : ''
+                        }`}
+                        style={
+                          mensajeCita.tipo === 'ok'
+                            ? {
+                                backgroundColor: hexARgba(colorBase, 0.12),
+                                color: colorBase,
+                                borderColor: hexARgba(colorBase, 0.35)
+                              }
+                            : undefined
+                        }
+                      >
+                        {mensajeCita.texto}
+                      </div>
+                    )}
                   </div>
 
                   {/* Paso 2: Fotos del hogar (alternativa a visita domiciliaria) */}
-                  <div className={`bg-white p-5 sm:p-6 rounded-3xl border ${tema.border} shadow-sm space-y-4`}>
+                  <div
+                    className="bg-white p-6 sm:p-7 rounded-3xl border shadow-sm space-y-4"
+                    style={{ borderColor: hexARgba(colorBase, 0.25) }}
+                  >
                     <div className="flex items-center justify-between gap-2">
-                      <h4 className="font-extrabold text-sm sm:text-base text-slate-800 flex items-center gap-2">
-                        <Camera className={`w-4 h-4 ${tema.icon}`} />
+                      <h4 className="font-extrabold text-base sm:text-lg text-slate-800 flex items-center gap-2">
+                        <Camera className="w-5 h-5" style={{ color: colorBase }} />
                         Paso 2: Fotos de tu hogar
                       </h4>
                       {visitaOk && (
-                        <span className="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-700">
+                        <span
+                          className="text-xs font-extrabold px-3 py-1 rounded-full"
+                          style={{ backgroundColor: hexARgba(colorBase, 0.16), color: colorBase }}
+                        >
                           Aprobado ✓
                         </span>
                       )}
                     </div>
 
-                    <p className="text-sm text-slate-600 leading-relaxed">
+                    <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
                       Si la fundación no realiza visita presencial, puedes subir hasta <strong>5 fotos</strong> de tu casa o departamento (cierres perimetrales, patio, mallas en ventanas o espacio donde dormirá) para validar que sea un entorno seguro.
                     </p>
 
@@ -856,14 +1263,15 @@ export default function SeguimientoPostulacion() {
                         <p className="text-xs font-extrabold text-slate-500 uppercase tracking-wide">
                           Fotos enviadas ({fotosGuardadas.length})
                         </p>
-                        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                        <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
                           {fotosGuardadas.map((url, idx) => (
                             <a
                               key={idx}
                               href={formatearFoto(url)}
                               target="_blank"
                               rel="noreferrer"
-                              className="aspect-square rounded-2xl overflow-hidden border-2 border-emerald-100 shadow-sm hover:opacity-90 transition"
+                              className="aspect-square rounded-2xl overflow-hidden border-2 shadow-sm hover:opacity-90 transition"
+                              style={{ borderColor: hexARgba(colorBase, 0.3) }}
                             >
                               <img
                                 src={formatearFoto(url)}
@@ -879,8 +1287,11 @@ export default function SeguimientoPostulacion() {
                     {/* Selector y envío de fotos */}
                     {!visitaOk && (
                       <div className="space-y-3">
-                        <label className={`flex flex-col items-center justify-center gap-2 p-5 rounded-2xl border-2 border-dashed ${tema.border} bg-slate-50/70 hover:bg-slate-50 cursor-pointer transition text-center`}>
-                          <Upload className={`w-6 h-6 ${tema.icon}`} />
+                        <label
+                          className="flex flex-col items-center justify-center gap-2 p-6 rounded-2xl border-2 border-dashed bg-slate-50/70 hover:bg-slate-50 cursor-pointer transition text-center"
+                          style={{ borderColor: hexARgba(colorBase, 0.35) }}
+                        >
+                          <Upload className="w-6 h-6" style={{ color: colorBase }} />
                           <span className="text-xs sm:text-sm font-extrabold text-slate-700">
                             Seleccionar fotos del hogar
                           </span>
@@ -898,7 +1309,7 @@ export default function SeguimientoPostulacion() {
 
                         {previewsHogar.length > 0 && (
                           <div className="space-y-3">
-                            <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                            <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
                               {previewsHogar.map((src, idx) => (
                                 <div key={idx} className="relative aspect-square rounded-2xl overflow-hidden border border-slate-200">
                                   <img src={src} alt="Previsualización" className="w-full h-full object-cover" />
@@ -917,7 +1328,8 @@ export default function SeguimientoPostulacion() {
                               type="button"
                               onClick={handleSubirFotosHogar}
                               disabled={subiendoFotos}
-                              className={`w-full bg-gradient-to-r ${tema.btnPrimario} text-white py-3 px-6 rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 shadow-md transition-all cursor-pointer disabled:opacity-60`}
+                              className="w-full text-white py-3.5 px-6 rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 shadow-md transition-all hover:opacity-95 cursor-pointer disabled:opacity-60"
+                              style={{ backgroundColor: colorBase }}
                             >
                               {subiendoFotos ? (
                                 <>
@@ -935,11 +1347,20 @@ export default function SeguimientoPostulacion() {
                     )}
 
                     {mensajeFotos && (
-                      <div className={`text-xs sm:text-sm font-bold p-3 rounded-xl border ${
-                        mensajeFotos.tipo === 'ok'
-                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                          : 'bg-rose-50 text-rose-600 border-rose-200'
-                      }`}>
+                      <div
+                        className={`text-xs sm:text-sm font-bold p-3 rounded-xl border ${
+                          mensajeFotos.tipo !== 'ok' ? 'bg-rose-50 text-rose-600 border-rose-200' : ''
+                        }`}
+                        style={
+                          mensajeFotos.tipo === 'ok'
+                            ? {
+                                backgroundColor: hexARgba(colorBase, 0.12),
+                                color: colorBase,
+                                borderColor: hexARgba(colorBase, 0.35)
+                              }
+                            : undefined
+                        }
+                      >
                         {mensajeFotos.texto}
                       </div>
                     )}
@@ -956,89 +1377,266 @@ export default function SeguimientoPostulacion() {
               );
             })()}
 
-            {/* VISTA ETAPA 3: Documentos */}
+            {/* VISTA ETAPA 3: Documentos o Espera de Cierre */}
             {postulacion.etapa_actual === 3 && (() => {
               const docs = postulacion.documentos || {};
               const listaDomicilio = Array.isArray(docs.domicilio) ? docs.domicilio : [];
+              const mostrarFormularioDocs = !estaEnCierre || mostrarReemplazoDocs;
 
               return (
-                <div className="space-y-6 max-w-2xl mx-auto">
-                  <div className="bg-white p-6 sm:p-8 rounded-3xl border border-amber-100 shadow-sm">
-                    <div className="flex flex-col items-center text-center mb-6">
-                      <div className="w-14 h-14 bg-amber-50 text-amber-500 rounded-2xl flex items-center justify-center mb-3">
-                        <FileText className="w-8 h-8" />
-                      </div>
-                      <h3 className="text-xl sm:text-2xl font-black text-slate-800 mb-1">
-                        Documentos y Verificación ✍️
-                      </h3>
-                      <p className="text-sm text-slate-500 leading-relaxed">
-                        Sube tu carnet de identidad, comprobante de ingresos y respaldo de domicilio. Aquí podrás ver todo tu expediente completo.
-                      </p>
-                    </div>
+                <div className="space-y-6 w-full max-w-4xl mx-auto">
 
-                    <form onSubmit={handleSubirDocumentosKYC} className="space-y-4 text-left">
-                      <div>
-                        <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
-                          Carnet de identidad (JPG, PNG, WEBP o PDF)
-                        </label>
-                        <input
-                          type="file"
-                          accept="image/*,application/pdf"
-                          onChange={(e) => setArchivosDoc((p) => ({ ...p, carnet: e.target.files?.[0] || null }))}
-                          className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100 cursor-pointer"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
-                          Comprobante de ingresos / sueldo (JPG, PNG, WEBP o PDF)
-                        </label>
-                        <input
-                          type="file"
-                          accept="image/*,application/pdf"
-                          onChange={(e) => setArchivosDoc((p) => ({ ...p, sueldo: e.target.files?.[0] || null }))}
-                          className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100 cursor-pointer"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-extrabold text-slate-700 mb-1.5">
-                          Comprobante o fotos adicionales de domicilio (hasta 5)
-                        </label>
-                        <input
-                          type="file"
-                          accept="image/*,application/pdf"
-                          multiple
-                          onChange={(e) => setArchivosDoc((p) => ({ ...p, domicilio: Array.from(e.target.files || []).slice(0, 5) }))}
-                          className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-amber-50 file:text-amber-700 hover:file:bg-amber-100 cursor-pointer"
-                        />
-                      </div>
-
-                      {mensajeDocs && (
-                        <div className={`text-xs sm:text-sm font-bold p-3 rounded-xl border ${
-                          mensajeDocs.tipo === 'ok'
-                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                            : 'bg-rose-50 text-rose-600 border-rose-200'
-                        }`}>
-                          {mensajeDocs.texto}
-                        </div>
-                      )}
-
-                      <button
-                        type="submit"
-                        disabled={subiendoDocs}
-                        className="w-full bg-gradient-to-r from-amber-400 to-orange-400 hover:from-amber-500 hover:to-orange-500 text-white py-3.5 px-8 rounded-2xl font-extrabold text-sm shadow-md shadow-amber-200 transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                  {/* PANTALLA DE ESPERA EMOTIVA CUANDO ESTÁ EN "CIERRE Y CONTRATO" */}
+                  {estaEnCierre && (
+                    <div
+                      className="bg-white p-7 sm:p-10 rounded-3xl border shadow-sm text-center space-y-6 relative overflow-hidden"
+                      style={{ borderColor: hexARgba(colorBase, 0.3) }}
+                    >
+                      <div
+                        className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-xs font-extrabold border"
+                        style={{
+                          backgroundColor: hexARgba(colorBase, 0.12),
+                          color: colorBase,
+                          borderColor: hexARgba(colorBase, 0.3),
+                        }}
                       >
-                        {subiendoDocs ? (
-                          <>
-                            <Loader2 className="w-4 h-4 animate-spin" /> Subiendo documentos...
-                          </>
-                        ) : (
-                          'Subir Documentos'
+                        <Clock className="w-3.5 h-3.5" />
+                        Postulación en revisión final
+                      </div>
+
+                      <div className="flex flex-col items-center">
+                        <div
+                          className="w-16 h-16 rounded-3xl flex items-center justify-center mb-4 shadow-sm"
+                          style={{
+                            backgroundColor: hexARgba(colorBase, 0.14),
+                            color: colorBase,
+                          }}
+                        >
+                          <Heart className="w-8 h-8 fill-current" />
+                        </div>
+
+                        <h3 className="text-2xl sm:text-3xl font-black text-slate-800 mb-3">
+                          ¡Ya estamos en la recta final! 🐾
+                        </h3>
+
+                        <p className="text-sm sm:text-base text-slate-600 leading-relaxed max-w-2xl">
+                          Nos alegra muchísimo que quieras apoyar a animalitos que han pasado por historias difíciles a encontrar un hogar lleno de amor.{' '}
+                          <strong className="text-slate-800">{postulacion.fundacion.nombre}</strong> ya recibió tus antecedentes y está realizando la revisión final para darle a{' '}
+                          <strong style={{ color: colorBase }}>{postulacion.mascota.nombre}</strong> la nueva vida que merece.
+                        </p>
+                      </div>
+
+                      {/* Mini ruta visual de lo que está pasando */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left pt-2">
+                        <div
+                          className="p-4 rounded-2xl border flex items-center gap-3"
+                          style={{
+                            backgroundColor: hexARgba(colorBase, 0.08),
+                            borderColor: hexARgba(colorBase, 0.3),
+                          }}
+                        >
+                          <CheckCircle className="w-5 h-5 shrink-0" style={{ color: colorBase }} />
+                          <div>
+                            <p className="text-xs font-extrabold text-slate-800">Documentos recibidos</p>
+                            <p className="text-[11px] font-bold" style={{ color: colorBase }}>Listo por tu parte</p>
+                          </div>
+                        </div>
+
+                        <div className="p-4 rounded-2xl border border-amber-200 bg-amber-50/70 flex items-center gap-3">
+                          <Clock className="w-5 h-5 shrink-0 text-amber-600" />
+                          <div>
+                            <p className="text-xs font-extrabold text-slate-800">Revisión de la fundación</p>
+                            <p className="text-[11px] font-bold text-amber-600">En curso</p>
+                          </div>
+                        </div>
+
+                        <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex items-center gap-3">
+                          <Sparkles className="w-5 h-5 shrink-0 text-slate-400" />
+                          <div>
+                            <p className="text-xs font-extrabold text-slate-700">Contrato y bienvenida</p>
+                            <p className="text-[11px] font-semibold text-slate-400">Próximo paso</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Aviso tranquilo de qué esperar */}
+                      <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 text-xs sm:text-sm text-slate-600 flex items-center justify-center gap-2.5">
+                        <PawPrint className="w-4 h-4 shrink-0" style={{ color: colorBase }} />
+                        <span>
+                          No necesitas hacer nada más por ahora. Te avisaremos por correo apenas esté listo el contrato o si necesitamos algún dato adicional.
+                        </span>
+                      </div>
+
+                      {/* Botón discreto por si la fundación pide corregir un documento */}
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setMostrarReemplazoDocs((prev) => !prev)}
+                          className="text-xs font-bold text-slate-400 hover:text-slate-600 underline transition cursor-pointer"
+                        >
+                          {mostrarReemplazoDocs
+                            ? 'Ocultar formulario de documentos'
+                            : '¿La fundación te pidió actualizar algún documento? Súbelo aquí'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* FORMULARIO KYC: visible por defecto en "Revisión de Documentos", o al desplegar en "Cierre" */}
+                  {mostrarFormularioDocs && (
+                    <div
+                      className="bg-white p-6 sm:p-8 rounded-3xl border shadow-sm"
+                      style={{ borderColor: hexARgba(colorBase, 0.25) }}
+                    >
+                      <div className="flex flex-col items-center text-center mb-6">
+                        <div
+                          className="w-14 h-14 rounded-2xl flex items-center justify-center mb-3"
+                          style={{
+                            backgroundColor: hexARgba(colorBase, 0.14),
+                            color: colorBase
+                          }}
+                        >
+                          <FileText className="w-8 h-8" />
+                        </div>
+                        <h3 className="text-xl sm:text-2xl font-black text-slate-800 mb-1">
+                          {estaEnCierre ? 'Actualizar Documentos ✍️' : 'Documentos y Verificación ✍️'}
+                        </h3>
+                        <p className="text-sm text-slate-500 leading-relaxed max-w-xl">
+                          Sube tu cédula de identidad, respaldo de solvencia económica y comprobante de domicilio. Aquí podrás ver tu expediente completo.
+                        </p>
+                      </div>
+
+                      {/* Banner informativo de privacidad y botón al marco legal */}
+                      <div className="mb-6 p-4 rounded-2xl bg-slate-50 border border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
+                        <div className="flex items-start gap-3">
+                          <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0 mt-0.5" />
+                          <div className="text-xs text-slate-600 leading-relaxed">
+                            <p className="font-extrabold text-slate-800 mb-0.5">
+                              Tus documentos están protegidos (Ley N° 19.628)
+                            </p>
+                            <p>
+                              Solicitamos archivos <strong className="text-slate-700">completos y legibles</strong> únicamente para verificar autenticidad y tenencia responsable. Nunca se comparten con terceros.
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setModalPrivacidadAbierto(true)}
+                          className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold border bg-white hover:bg-slate-100 transition shrink-0 cursor-pointer"
+                          style={{ color: colorBase, borderColor: hexARgba(colorBase, 0.35) }}
+                        >
+                          <Info className="w-4 h-4" />
+                          ¿Por qué pedimos esto?
+                        </button>
+                      </div>
+
+                      <form onSubmit={handleSubirDocumentosKYC} className="space-y-5 text-left">
+                        {/* 1. Carnet */}
+                        <div>
+                          <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                            Carnet de identidad (JPG, PNG, WEBP o PDF)
+                          </label>
+                          <p className="text-[11px] text-slate-500 mb-2">
+                            Debe ser una imagen o PDF completo, vigente y legible para validar tu identidad y mayoría de edad.
+                          </p>
+                          <input
+                            type="file"
+                            accept="image/*,application/pdf"
+                            onChange={(e) => setArchivosDoc((p) => ({ ...p, carnet: e.target.files?.[0] || null }))}
+                            className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
+                          />
+                        </div>
+
+                        {/* 2. Comprobante de ingresos con alternativas */}
+                        <div className="p-4 rounded-2xl bg-slate-50/80 border border-slate-200/70 space-y-2">
+                          <label className="block text-xs font-extrabold text-slate-700">
+                            Comprobante de ingresos / respaldo económico (JPG, PNG, WEBP o PDF)
+                          </label>
+                          <p className="text-[11px] text-slate-500 leading-relaxed">
+                            Debe subirse completo y legible para validar su autenticidad. Aceptamos cualquiera de estos respaldos:
+                          </p>
+                          <ul className="text-[11px] text-slate-600 list-disc pl-4 space-y-0.5 pb-1">
+                            <li>Última <strong>liquidación de sueldo</strong>.</li>
+                            <li><strong>Boletas de honorarios</strong> o resumen de ingresos recientes.</li>
+                            <li>Comprobantes de <strong>pago al día de cuentas básicas</strong> (luz, agua, arriendo o gastos comunes) a tu nombre.</li>
+                            <li>Respaldo económico y carta firmada de un <strong>aval / codeudor</strong> (ej. familiar) que cubra gastos veterinarios.</li>
+                          </ul>
+                          <input
+                            type="file"
+                            accept="image/*,application/pdf"
+                            onChange={(e) => setArchivosDoc((p) => ({ ...p, sueldo: e.target.files?.[0] || null }))}
+                            className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-white file:text-slate-700 hover:file:bg-slate-100 cursor-pointer"
+                          />
+                        </div>
+
+                        {/* 3. Domicilio */}
+                        <div>
+                          <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                            Comprobante de domicilio (luz/agua) o fotos adicionales del hogar (hasta 5)
+                          </label>
+                          <p className="text-[11px] text-slate-500 mb-2">
+                            Sube un comprobante completo donde se vea claramente la dirección exacta donde vivirá la mascota, junto a fotos del hogar si corresponde.
+                          </p>
+                          <input
+                            type="file"
+                            accept="image/*,application/pdf"
+                            multiple
+                            onChange={(e) => setArchivosDoc((p) => ({ ...p, domicilio: Array.from(e.target.files || []).slice(0, 5) }))}
+                            className="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-extrabold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200 cursor-pointer"
+                          />
+                        </div>
+
+                        {/* Consentimiento informado obligatorio (Ley N° 19.628) */}
+                        <label className="flex items-start gap-3 p-3.5 rounded-2xl border border-slate-200 bg-slate-50/60 cursor-pointer hover:bg-slate-50 transition">
+                          <input
+                            type="checkbox"
+                            required
+                            checked={aceptaConsentimientoDocs}
+                            onChange={(e) => setAceptaConsentimientoDocs(e.target.checked)}
+                            className="mt-0.5 w-4 h-4 rounded cursor-pointer shrink-0"
+                            style={{ accentColor: colorBase }}
+                          />
+                          <span className="text-xs text-slate-600 leading-relaxed">
+                            Acepto entregar estos documentos de forma <strong>voluntaria</strong> únicamente para verificar mi identidad y evaluar mi postulación de adopción. Entiendo que la fundación los resguardará de forma confidencial y no los compartirá con terceros, conforme a la <strong>Ley N° 19.628</strong>.
+                          </span>
+                        </label>
+
+                        {mensajeDocs && (
+                          <div
+                            className={`text-xs sm:text-sm font-bold p-3 rounded-xl border ${
+                              mensajeDocs.tipo !== 'ok' ? 'bg-rose-50 text-rose-600 border-rose-200' : ''
+                            }`}
+                            style={
+                              mensajeDocs.tipo === 'ok'
+                                ? {
+                                    backgroundColor: hexARgba(colorBase, 0.12),
+                                    color: colorBase,
+                                    borderColor: hexARgba(colorBase, 0.35)
+                                  }
+                                : undefined
+                            }
+                          >
+                            {mensajeDocs.texto}
+                          </div>
                         )}
-                      </button>
-                    </form>
-                  </div>
+
+                        <button
+                          type="submit"
+                          disabled={subiendoDocs || !aceptaConsentimientoDocs}
+                          className="w-full text-white py-3.5 px-8 rounded-2xl font-extrabold text-sm shadow-md transition-all hover:opacity-95 cursor-pointer flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                          style={{ backgroundColor: colorBase }}
+                        >
+                          {subiendoDocs ? (
+                            <>
+                              <Loader2 className="w-4 h-4 animate-spin" /> Subiendo documentos...
+                            </>
+                          ) : (
+                            'Subir Documentos'
+                          )}
+                        </button>
+                      </form>
+                    </div>
+                  )}
 
                   {/* Expediente completo: todo lo subido en Etapa 2 y Etapa 3 */}
                   <div className="bg-white p-6 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
@@ -1054,7 +1652,8 @@ export default function SeguimientoPostulacion() {
                             href={formatearFoto(docs.carnet)}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-xs font-bold text-amber-600 underline break-all"
+                            className="text-xs font-bold underline break-all"
+                            style={{ color: colorBase }}
                           >
                             Ver carnet subido ↗
                           </a>
@@ -1064,15 +1663,16 @@ export default function SeguimientoPostulacion() {
                       </div>
 
                       <div className="p-4 rounded-2xl border border-slate-100 bg-slate-50/70">
-                        <p className="text-xs font-extrabold text-slate-700 mb-1">Comprobante de ingresos / sueldo</p>
+                        <p className="text-xs font-extrabold text-slate-700 mb-1">Comprobante de ingresos / respaldo</p>
                         {docs.sueldo ? (
                           <a
                             href={formatearFoto(docs.sueldo)}
                             target="_blank"
                             rel="noreferrer"
-                            className="text-xs font-bold text-amber-600 underline break-all"
+                            className="text-xs font-bold underline break-all"
+                            style={{ color: colorBase }}
                           >
-                            Ver comprobante de sueldo ↗
+                            Ver comprobante subido ↗
                           </a>
                         ) : (
                           <p className="text-xs text-slate-400">Aún no cargado</p>
@@ -1098,7 +1698,9 @@ export default function SeguimientoPostulacion() {
                                 className="aspect-square rounded-2xl overflow-hidden border border-slate-200 bg-white flex items-center justify-center p-2 hover:opacity-90 transition text-center"
                               >
                                 {esPdf ? (
-                                  <span className="text-[11px] font-extrabold text-amber-700">PDF #{idx + 1} ↗</span>
+                                  <span className="text-[11px] font-extrabold" style={{ color: colorBase }}>
+                                    PDF #{idx + 1} ↗
+                                  </span>
                                 ) : (
                                   <img src={urlFinal} alt={`Domicilio ${idx + 1}`} className="w-full h-full object-cover rounded-xl" />
                                 )}
@@ -1111,20 +1713,119 @@ export default function SeguimientoPostulacion() {
                       )}
                     </div>
                   </div>
+
+                  {/* Modal Marco Legal y Protección de Datos */}
+                  {modalPrivacidadAbierto && (
+                    <div
+                      className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4"
+                      onClick={() => setModalPrivacidadAbierto(false)}
+                    >
+                      <div
+                        className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-slate-100 max-h-[88vh] flex flex-col text-left"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <div className="flex items-start justify-between gap-3 mb-4 shrink-0">
+                          <div className="flex items-center gap-3">
+                            <div
+                              className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0"
+                              style={{ backgroundColor: hexARgba(colorBase, 0.14), color: colorBase }}
+                            >
+                              <ShieldCheck className="w-5 h-5" />
+                            </div>
+                            <div>
+                              <h4 className="text-base sm:text-lg font-extrabold text-slate-800">
+                                ¿Por qué pedimos estos documentos?
+                              </h4>
+                              <p className="text-xs text-slate-500">
+                                Marco legal chileno y resguardo de tu privacidad
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setModalPrivacidadAbierto(false)}
+                            className="p-1.5 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                          >
+                            <X className="w-5 h-5" />
+                          </button>
+                        </div>
+
+                        <div className="overflow-y-auto space-y-4 pr-1 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+                            <p className="font-extrabold text-slate-800 mb-1">
+                              1. Tenencia Responsable (Ley N° 21.020 — "Ley Cholito")
+                            </p>
+                            <p>
+                              La ley establece el deber de asegurar alimentación, salud veterinaria, esterilización y espacio adecuado. Las fundaciones privadas pueden definir filtros de verificación y solvencia para garantizar el bienestar del animal.
+                            </p>
+                          </div>
+
+                          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+                            <p className="font-extrabold text-slate-800 mb-1">
+                              2. Protección de Datos Personales (Ley N° 19.628)
+                            </p>
+                            <ul className="list-disc pl-4 space-y-1 mt-1">
+                              <li><strong>Consentimiento informado:</strong> la entrega es voluntaria y exclusiva para tu postulación.</li>
+                              <li><strong>Finalidad única:</strong> los documentos completos permiten validar tu identidad, domicilio y capacidad de cuidado; jamás se publican ni comparten con terceros.</li>
+                              <li><strong>Confidencialidad:</strong> tus archivos se resguardan de forma privada y segura dentro de la fundación.</li>
+                            </ul>
+                          </div>
+
+                          <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
+                            <p className="font-extrabold text-slate-800 mb-1">
+                              3. Criterio razonable y proporcional (Ley N° 20.609)
+                            </p>
+                            <p>
+                              Solicitar respaldo económico y verificación de identidad para cubrir gastos veterinarios y asegurar un hogar responsable responde a criterios de bienestar animal, no a una exclusión arbitraria.
+                            </p>
+                          </div>
+
+                          <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-200/70 text-emerald-900">
+                            <p className="font-extrabold mb-1">
+                              Alternativas válidas de respaldo económico
+                            </p>
+                            <p>
+                              Todos los archivos deben ser <strong>completos, legibles y sin alteraciones</strong> para verificar su autenticidad. Si no cuentas con liquidación de sueldo, puedes presentar <strong>boletas de honorarios</strong>, <strong>comprobantes de pago al día de cuentas básicas o arriendo</strong> a tu nombre, o el respaldo de un <strong>aval / codeudor</strong> (por ejemplo, un familiar) ante emergencias veterinarias.
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-5 pt-4 border-t border-slate-100 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => setModalPrivacidadAbierto(false)}
+                            className="w-full py-3 rounded-xl text-white font-extrabold text-sm transition hover:opacity-95 cursor-pointer"
+                            style={{ backgroundColor: colorBase }}
+                          >
+                            Entendido
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })()}
 
             {/* VISTA ETAPA 4: Finalizada */}
             {postulacion.etapa_actual === 4 && (
-              <div className={`bg-white p-6 sm:p-8 rounded-3xl border ${tema.border} shadow-sm text-center max-w-lg mx-auto`}>
-                <div className={`w-16 h-16 ${tema.etapa2Icon} rounded-full flex items-center justify-center mx-auto mb-4`}>
+              <div
+                className="bg-white p-8 sm:p-10 rounded-3xl border shadow-sm text-center max-w-2xl mx-auto my-auto"
+                style={{ borderColor: hexARgba(colorBase, 0.3) }}
+              >
+                <div
+                  className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4"
+                  style={{
+                    backgroundColor: hexARgba(colorBase, 0.15),
+                    color: colorBase
+                  }}
+                >
                   <Heart className="w-9 h-9 fill-current animate-bounce" />
                 </div>
-                <h3 className={`text-2xl sm:text-3xl font-black ${tema.textoFuerte} mb-2`}>
+                <h3 className="text-2xl sm:text-3xl font-black mb-2" style={{ color: colorBase }}>
                   ¡Adopción Aprobada! 🎉
                 </h3>
-                <p className="text-sm text-slate-500 leading-relaxed">
+                <p className="text-sm sm:text-base text-slate-500 leading-relaxed">
                   ¡Felicidades! Has completado todo el proceso. Ponte en contacto con la fundación para coordinar la entrega de tu nuevo mejor amigo.
                 </p>
               </div>

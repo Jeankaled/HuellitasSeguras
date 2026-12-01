@@ -40,18 +40,22 @@ router.post('/', async (req, res) => {
     }
 });
 
-
 router.get('/fundacion/:fundacionId', async (req, res) => {
     try {
         const { fundacionId } = req.params;
 
         if (req.usuario.rol === 'Adoptante') {
+            const postulacionIdNum = Number.isFinite(Number(req.query.postulacionId))
+                ? Number(req.query.postulacionId)
+                : null;
+
             const resultado = await db.query(
-                `SELECT id, refugio_id, fecha, hora, disponible, link_videollamada
+                `SELECT id, refugio_id, fecha, hora, disponible, link_videollamada, postulacion_id
                  FROM Horarios_Entrevista
-                 WHERE refugio_id = $1 AND disponible = TRUE
+                 WHERE refugio_id = $1
+                   AND (disponible = TRUE OR ($2::int IS NOT NULL AND postulacion_id = $2::int))
                  ORDER BY fecha ASC, hora ASC`,
-                [fundacionId]
+                [fundacionId, postulacionIdNum]
             );
             return res.json({
                 mensaje: "Horarios disponibles obtenidos",

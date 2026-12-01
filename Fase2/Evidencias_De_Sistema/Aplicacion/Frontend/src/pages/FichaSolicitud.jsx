@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
   ArrowLeft, CheckCircle, XCircle, FileText, Home, 
   ClipboardList, Clock, Download, Phone, Mail, 
   User, MessageCircle, ShieldCheck, ArrowRight, AlertCircle,
-  ShieldAlert, Calendar, X, Plus, Trash2
+  ShieldAlert, Calendar, X, Plus, Trash2,
+  CreditCard, Wallet, MapPin, ExternalLink
 } from 'lucide-react';
 import MarcoLegal from './MarcoLegal';
 
@@ -27,7 +28,11 @@ export default function FichaSolicitud() {
   });
   const [notasInternas, setNotasInternas] = useState('');
 
-  // 📸 Visor ampliado para las fotos del hogar
+  // Estados de Etapa 4: Checklist de confirmación previa al cierre
+  const [checkDocumentos, setCheckDocumentos] = useState(false);
+  const [checkContrato, setCheckContrato] = useState(false);
+
+  // 📸 Visor ampliado para las fotos del hogar y documentos
   const [fotoAmpliada, setFotoAmpliada] = useState(null);
 
   // 📅 Estados para el calendario de horarios disponibles de la fundación
@@ -74,6 +79,18 @@ export default function FichaSolicitud() {
     setChecklist(prev => ({ ...prev, [campo]: !prev[campo] }));
   };
 
+  const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
+
+  const formatearUrlImagen = useCallback((ruta) => {
+    if (!ruta || typeof ruta !== 'string') return '';
+    if (ruta.startsWith('http://') || ruta.startsWith('https://')) return ruta;
+    const limpia = ruta.replace(/\\/g, '/').replace(/^\/+/, '');
+    return limpia.startsWith('uploads/') ? `${apiBase}/${limpia}` : `${apiBase}/uploads/${limpia}`;
+  }, [apiBase]);
+
+  const esImagenUrl = (url) =>
+    /\.(jpg|jpeg|png|webp|gif)(\?.*)?$/i.test(String(url || ''));
+
   useEffect(() => {
     const cargarFicha = async () => {
       try {
@@ -83,8 +100,6 @@ export default function FichaSolicitud() {
           navigate('/login');
           return;
         }
-
-        const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
         // Consultamos la postulación y los reportes comunitarios en paralelo
         const [res, resReportes] = await Promise.all([
@@ -114,9 +129,33 @@ export default function FichaSolicitud() {
         const rutAdoptante = post.rut_adoptante || '';
         const estadoCargado = post.estado_postulacion || 'En Revisión';
 
+        // Si la postulación está en una etapa activa (no finalizada), abre directo esa pestaña
+        const etapasNoFinalizadas = {
+          'En Revisión': 'formulario',
+          'En Evaluación': 'evaluacion',
+          'Revisión de Documentos': 'documentos',
+          'Cierre y Contrato': 'historial',
+        };
+
+        if (etapasNoFinalizadas[estadoCargado]) {
+          setTabActiva(etapasNoFinalizadas[estadoCargado]);
+        } else {
+          // Si ya está finalizada ('Aprobada' o 'Rechazada'), abre desde el inicio
+          setTabActiva('formulario');
+        }
+
         // Si la postulación ya superó Evaluación, marcamos los 3 checks por defecto
         if (['Revisión de Documentos', 'Cierre y Contrato', 'Aprobada'].includes(estadoCargado)) {
           setChecklist({ entrevista: true, visita: true, comite: true });
+        }
+
+        // Si ya está aprobada, dejamos marcados los checks de cierre
+        if (estadoCargado === 'Aprobada') {
+          setCheckDocumentos(true);
+          setCheckContrato(true);
+        } else {
+          setCheckDocumentos(false);
+          setCheckContrato(false);
         }
 
         // Filtrar reportes que coincidan con el RUT del postulante
@@ -128,24 +167,72 @@ export default function FichaSolicitud() {
           setReportesPostulante(coincidencias);
         }
 
+        let rawFotoAnimal =
+          post.foto_animal ||
+          post.foto_mascota ||
+          post.imagen_animal ||
+          post.foto_url ||
+          '';
+
+        if (Array.isArray(rawFotoAnimal)) {
+          rawFotoAnimal = rawFotoAnimal[0] || '';
+        } else if (typeof rawFotoAnimal === 'string' && rawFotoAnimal.trim().startsWith('[')) {
+          try {
+            const parsed = JSON.parse(rawFotoAnimal);
+            rawFotoAnimal = Array.isArray(parsed) ? (parsed[0] || '') : rawFotoAnimal;
+          } catch {
+            // se mantiene como string
+          }
+        }
+
+        // Parsear respaldos de domicilio / luz / agua / hogar
+        const rawDomicilio = post.foto_domicilio_url || post.fotos_hogar || null;
+        let listaDomicilio = [];
+        if (Array.isArray(rawDomicilio)) {
+          listaDomicilio = rawDomicilio;
+        } else if (typeof rawDomicilio === 'string' && rawDomicilio.trim() !== '') {
+          try {
+            const parsedDom = JSON.parse(rawDomicilio);
+            listaDomicilio = Array.isArray(parsedDom) ? parsedDom : [rawDomicilio];
+          } catch {
+            listaDomicilio = rawDomicilio.split(',').map((f) => f.trim()).filter(Boolean);
+          }
+        }
+        const urlsDomicilioFormateadas = listaDomicilio.map(formatearUrlImagen).filter(Boolean);
+
+        const urlCedula = post.foto_cedula_url ? formatearUrlImagen(post.foto_cedula_url) : null;
+        const urlIngresos = post.comprobante_ingresos_url ? formatearUrlImagen(post.comprobante_ingresos_url) : null;
+
+        const documentosArmados = [
+          ...(urlCedula ? [{ nombre: 'Cédula de Identidad', url: urlCedula, fecha: 'Reciente' }] : []),
+          ...(urlIngresos ? [{ nombre: 'Comprobante de Ingresos', url: urlIngresos, fecha: 'Reciente' }] : []),
+          ...urlsDomicilioFormateadas.map((url, idx) => ({
+            nombre: `Comprobante Domicilio / Hogar #${idx + 1}`,
+            url,
+            fecha: 'Reciente'
+          }))
+        ];
+
         setSolicitud({
           id: post.id,
           estado: estadoCargado,
           fotos_hogar: post.fotos_hogar || null,
-          foto_domicilio_url: post.foto_domicilio_url || null,
+          foto_domicilio_url: urlsDomicilioFormateadas,
+          foto_cedula_url: urlCedula,
+          comprobante_ingresos_url: urlIngresos,
           postulante: {
             nombre: post.nombre_adoptante || 'Sin Nombre',
             rut: rutAdoptante,
             telefono: post.telefono_adoptante || '',
             correo: post.correo_adoptante || '',
             ciudad: post.direccion_adoptante || 'No especificada',
-            foto: post.foto_adoptante || '',
+            foto: formatearUrlImagen(post.foto_adoptante),
             avatar: (post.nombre_adoptante || 'A').charAt(0).toUpperCase()
           },
           mascota: {
             nombre: post.nombre_animal || 'No especificada',
             especie: post.especie_animal || 'No especificada',
-            foto: post.foto_animal || ''
+            foto: formatearUrlImagen(rawFotoAnimal)
           },
           respuestas: {
             tipo_vivienda: post.tipo_vivienda || 'No especificado',
@@ -154,9 +241,28 @@ export default function FichaSolicitud() {
             tiempo_solas: post.tiempo_solas || 'No especificado',
             motivacion: post.motivacion || 'No especificada'
           },
-          documentos: post.foto_cedula_url ? [{ nombre: 'Cédula de Identidad', url: post.foto_cedula_url, fecha: 'Reciente' }] : [],
+          documentos: documentosArmados,
           historial: []
         });
+
+        // Cargar horarios disponibles de la fundación
+        const usuarioLocal = JSON.parse(localStorage.getItem('usuario') || '{}');
+        const refugioId = post.refugio_id || usuarioLocal.refugio_id;
+
+        if (refugioId) {
+          const resHorarios = await fetch(`${apiBase}/horarios/fundacion/${refugioId}`, {
+            method: 'GET',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`
+            }
+          });
+
+          if (resHorarios.ok) {
+            const dataHorarios = await resHorarios.json();
+            setHorariosDisponibles(Array.isArray(dataHorarios.datos) ? dataHorarios.datos : []);
+          }
+        }
 
       } catch (err) {
         console.error("Error al cargar ficha:", err);
@@ -167,7 +273,7 @@ export default function FichaSolicitud() {
     };
 
     cargarFicha();
-  }, [id, navigate]);
+  }, [id, navigate, apiBase, formatearUrlImagen]);
 
   // Función auxiliar para mostrar el toast bonito
   const mostrarToast = (mensaje, tipo = 'success') => {
@@ -177,18 +283,24 @@ export default function FichaSolicitud() {
 
   // Extrae hasta 5 fotos del hogar desde solicitud (funciona si viene como array o JSON string)
   const fotosHogar = (() => {
-    const raw = solicitud?.fotos_hogar || solicitud?.foto_domicilio_url;
-    if (!raw) return [];
-    if (Array.isArray(raw)) return raw.slice(0, 5);
-    try {
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.slice(0, 5) : [raw];
-    } catch {
-      return [raw];
+    const origen = solicitud?.foto_domicilio_url || solicitud?.fotos_hogar;
+    let lista = [];
+
+    if (Array.isArray(origen)) {
+      lista = origen;
+    } else if (typeof origen === 'string' && origen.trim() !== '') {
+      try {
+        const parsed = JSON.parse(origen);
+        lista = Array.isArray(parsed) ? parsed : [origen];
+      } catch {
+        lista = origen.split(',').map((f) => f.trim()).filter(Boolean);
+      }
     }
+
+    return lista.map(formatearUrlImagen).filter(Boolean);
   })();
 
-  // Agregar horario disponible (intenta guardar en backend; si aún no existe el endpoint, lo guarda en pantalla para probar)
+  // Agregar horario disponible en backend
   const handleAgregarHorario = async () => {
     if (!fechaNueva || !horaNueva) {
       mostrarToast('Selecciona una fecha y una hora', 'error');
@@ -196,7 +308,9 @@ export default function FichaSolicitud() {
     }
 
     const existe = horariosDisponibles.some(
-      (h) => h.fecha === fechaNueva && h.hora === horaNueva
+      (h) =>
+        String(h.fecha).split('T')[0] === fechaNueva &&
+        String(h.hora).slice(0, 5) === horaNueva
     );
     if (existe) {
       mostrarToast('Ese horario ya está agregado', 'error');
@@ -204,52 +318,64 @@ export default function FichaSolicitud() {
     }
 
     setGuardandoHorario(true);
-    const nuevoBloque = {
-      id: Date.now(),
-      fecha: fechaNueva,
-      hora: horaNueva,
-      disponible: true,
-    };
-
     try {
       const token = localStorage.getItem('token');
-      const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
       const res = await fetch(`${apiBase}/horarios`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
+          'Authorization': `Bearer ${token}`,
         },
         body: JSON.stringify({ fecha: fechaNueva, hora: horaNueva }),
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        setHorariosDisponibles((prev) => [...prev, data.datos || nuevoBloque]);
-      } else {
-        // Fallback temporal mientras el backend crea /horarios
-        setHorariosDisponibles((prev) => [...prev, nuevoBloque]);
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        mostrarToast(data.error || 'No se pudo guardar el horario', 'error');
+        return;
       }
+
+      const creado = Array.isArray(data.datos) ? data.datos[0] : data.datos;
+      if (creado) {
+        setHorariosDisponibles((prev) =>
+          [...prev, creado].sort((a, b) =>
+            `${String(a.fecha).split('T')[0]} ${a.hora}`.localeCompare(
+              `${String(b.fecha).split('T')[0]} ${b.hora}`
+            )
+          )
+        );
+      }
+      setFechaNueva('');
       mostrarToast('Horario disponible agregado', 'success');
-    } catch {
-      setHorariosDisponibles((prev) => [...prev, nuevoBloque]);
-      mostrarToast('Horario agregado (pendiente conexión backend)', 'success');
+    } catch (err) {
+      console.error('Error al crear horario:', err);
+      mostrarToast('Error de conexión al guardar el horario', 'error');
     } finally {
       setGuardandoHorario(false);
     }
   };
 
+  // Eliminar horario disponible en backend
   const handleEliminarHorario = async (horarioId) => {
-    setHorariosDisponibles((prev) => prev.filter((h) => h.id !== horarioId));
     try {
       const token = localStorage.getItem('token');
-      const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-      await fetch(`${apiBase}/horarios/${horarioId}`, {
+      const res = await fetch(`${apiBase}/horarios/${horarioId}`, {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { 'Authorization': `Bearer ${token}` },
       });
-    } catch {
-      // Silencioso mientras el backend no tenga el endpoint
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        mostrarToast(data.error || 'No se pudo eliminar el horario', 'error');
+        return;
+      }
+
+      setHorariosDisponibles((prev) => prev.filter((h) => h.id !== horarioId));
+      mostrarToast('Horario eliminado', 'success');
+    } catch (err) {
+      console.error('Error al eliminar horario:', err);
+      mostrarToast('Error de conexión al eliminar el horario', 'error');
     }
   };
 
@@ -287,9 +413,9 @@ export default function FichaSolicitud() {
 
     try {
       const token = localStorage.getItem('token');
-      const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+      const urlBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-      const res = await fetch(`${apiBase}/postulaciones/${solicitud.id}`, {
+      const res = await fetch(`${urlBase}/postulaciones/${solicitud.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -320,9 +446,9 @@ export default function FichaSolicitud() {
     setEnviandoAccion(true);
     try {
       const token = localStorage.getItem('token');
-      const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+      const urlBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
 
-      const res = await fetch(`${apiBase}/postulaciones/${solicitud.id}`, {
+      const res = await fetch(`${urlBase}/postulaciones/${solicitud.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -604,7 +730,17 @@ export default function FichaSolicitud() {
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 w-full lg:w-auto border-t lg:border-t-0 lg:border-l border-slate-100 lg:border-slate-200 pt-4 lg:pt-0 lg:pl-6">
               <div className="flex items-center gap-3 bg-slate-50 px-4 py-2.5 md:py-2 rounded-2xl border border-slate-100 flex-1 sm:flex-none">
                 {solicitud.mascota.foto ? (
-                  <img src={solicitud.mascota.foto} alt="Mascota" className="w-10 h-10 md:w-12 md:h-12 rounded-xl object-cover shrink-0" />
+                  <img
+                    src={solicitud.mascota.foto}
+                    alt={solicitud.mascota.nombre || 'Mascota'}
+                    onError={() =>
+                      setSolicitud((prev) => ({
+                        ...prev,
+                        mascota: { ...prev.mascota, foto: '' }
+                      }))
+                    }
+                    className="w-10 h-10 md:w-12 md:h-12 rounded-xl object-cover shrink-0"
+                  />
                 ) : (
                   <div className="w-10 h-10 md:w-12 md:h-12 rounded-xl bg-slate-200 flex items-center justify-center text-[10px] md:text-xs font-bold text-slate-500 text-center leading-tight shrink-0">Sin foto</div>
                 )}
@@ -848,83 +984,177 @@ export default function FichaSolicitud() {
               </div>
 
               {/* 📅 CALENDARIO Y HORARIOS DISPONIBLES DE LA FUNDACIÓN */}
-              <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 md:p-6 space-y-4">
-                <div className="flex items-center gap-2">
-                  <Calendar className="w-5 h-5 text-slate-600" />
-                  <div>
-                    <h3 className="font-bold text-slate-700 text-sm md:text-base">Disponibilidad para Entrevistas</h3>
-                    <p className="text-xs text-slate-400">Agrega los días y horas disponibles para que el adoptante agende su videollamada</p>
+              <div
+                className="rounded-2xl p-4 md:p-6 space-y-4 border transition-colors"
+                style={{
+                  backgroundColor: `${tema.principal}0D`,
+                  borderColor: `${tema.principal}35`,
+                }}
+              >
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                      style={{
+                        backgroundColor: `${tema.principal}22`,
+                        color: tema.principal,
+                      }}
+                    >
+                      <Calendar className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="font-extrabold text-slate-800 text-sm md:text-base">
+                        Disponibilidad para Entrevistas
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Agrega los días y horas disponibles para que el adoptante agende su videollamada
+                      </p>
+                    </div>
                   </div>
+
+                  <span
+                    className="text-xs font-extrabold px-3 py-1 rounded-full bg-white border"
+                    style={{
+                      color: tema.principal,
+                      borderColor: `${tema.principal}45`,
+                    }}
+                  >
+                    {horariosDisponibles.filter((h) => h.disponible).length} disponibles
+                  </span>
                 </div>
 
                 {/* Selector de fecha y hora */}
-                <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end bg-white p-4 rounded-xl border border-slate-200">
+                <div
+                  className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end bg-white p-4 rounded-xl border shadow-xs"
+                  style={{ borderColor: `${tema.principal}30` }}
+                >
                   <div className="flex-1">
-                    <label className="block text-xs font-bold text-slate-600 mb-1">Día disponible</label>
+                    <label
+                      className="block text-xs font-extrabold mb-1"
+                      style={{ color: tema.principal }}
+                    >
+                      Día disponible
+                    </label>
                     <input
                       type="date"
                       value={fechaNueva}
                       min={new Date().toISOString().split('T')[0]}
                       onChange={(e) => setFechaNueva(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-slate-300"
+                      style={{
+                        accentColor: tema.principal,
+                        borderColor: fechaNueva ? tema.principal : `${tema.principal}40`,
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border text-sm text-slate-700 bg-white outline-none transition"
                     />
                   </div>
                   <div className="w-full sm:w-40">
-                    <label className="block text-xs font-bold text-slate-600 mb-1">Hora</label>
+                    <label
+                      className="block text-xs font-extrabold mb-1"
+                      style={{ color: tema.principal }}
+                    >
+                      Hora
+                    </label>
                     <input
                       type="time"
                       value={horaNueva}
                       onChange={(e) => setHoraNueva(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-700 outline-none focus:ring-2 focus:ring-slate-300"
+                      style={{
+                        accentColor: tema.principal,
+                        borderColor: `${tema.principal}40`,
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border text-sm text-slate-700 bg-white outline-none transition"
                     />
                   </div>
                   <button
                     type="button"
                     onClick={handleAgregarHorario}
                     disabled={guardandoHorario}
-                    className="px-5 py-2.5 rounded-xl text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition disabled:opacity-50"
+                    className="px-5 py-2.5 rounded-xl text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition disabled:opacity-50 cursor-pointer"
                     style={{ backgroundColor: tema.principal }}
                   >
-                    <Plus className="w-4 h-4" /> Agregar horario
+                    <Plus className="w-4 h-4" />
+                    {guardandoHorario ? 'Guardando...' : 'Agregar horario'}
                   </button>
                 </div>
 
                 {/* Lista de horarios cargados */}
                 {horariosDisponibles.length === 0 ? (
-                  <p className="text-slate-400 text-xs italic text-center py-3">
-                    Aún no has cargado horarios disponibles.
-                  </p>
+                  <div
+                    className="text-center py-5 bg-white/80 rounded-xl border border-dashed"
+                    style={{ borderColor: `${tema.principal}45` }}
+                  >
+                    <p className="text-xs font-semibold text-slate-500">
+                      Aún no has cargado horarios disponibles.
+                    </p>
+                  </div>
                 ) : (
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                    {horariosDisponibles.map((h) => (
-                      <div
-                        key={h.id}
-                        className="flex items-center justify-between bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 shadow-sm"
-                      >
-                        <div className="flex items-center gap-2.5 text-sm">
-                          <Clock className="w-4 h-4 text-slate-400 shrink-0" />
-                          <div>
-                            <p className="font-bold text-slate-700 leading-tight">{h.fecha}</p>
-                            <p className="text-xs text-slate-500">
-                              {h.hora} hrs ·{' '}
-                              <span className={h.disponible ? 'text-emerald-600 font-semibold' : 'text-amber-600 font-semibold'}>
-                                {h.disponible ? 'Disponible' : 'Reservado'}
-                              </span>
-                            </p>
+                    {horariosDisponibles.map((h) => {
+                      const soloFecha = String(h.fecha || '').split('T')[0];
+                      const [anio, mes, dia] = soloFecha.split('-');
+                      const fechaTexto =
+                        anio && mes && dia
+                          ? new Date(Number(anio), Number(mes) - 1, Number(dia)).toLocaleDateString('es-CL', {
+                              weekday: 'short',
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            })
+                          : soloFecha;
+                      const horaTexto = String(h.hora || '').slice(0, 5);
+                      return (
+                        <div
+                          key={h.id}
+                          className="flex items-center justify-between bg-white rounded-xl px-3.5 py-3 shadow-xs border transition"
+                          style={{
+                            borderColor: h.disponible ? `${tema.principal}45` : '#FDE68A',
+                            backgroundColor: h.disponible ? '#FFFFFF' : '#FFFBEB',
+                          }}
+                        >
+                          <div className="flex items-center gap-2.5 text-sm min-w-0">
+                            <div
+                              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                              style={{
+                                backgroundColor: h.disponible ? `${tema.principal}18` : '#FEF3C7',
+                                color: h.disponible ? tema.principal : '#D97706',
+                              }}
+                            >
+                              <Clock className="w-4 h-4" />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="font-extrabold text-slate-700 leading-tight capitalize truncate">
+                                {fechaTexto}
+                              </p>
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                {horaTexto} hrs ·{' '}
+                                {h.disponible ? (
+                                  <span
+                                    className="font-bold"
+                                    style={{ color: tema.principal }}
+                                  >
+                                    Disponible
+                                  </span>
+                                ) : (
+                                  <span className="text-amber-600 font-bold">
+                                    Reservado{h.nombre_adoptante ? ` (${h.nombre_adoptante})` : ''}
+                                  </span>
+                                )}
+                              </p>
+                            </div>
                           </div>
+                          {h.disponible && (
+                            <button
+                              type="button"
+                              onClick={() => handleEliminarHorario(h.id)}
+                              className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition shrink-0 cursor-pointer"
+                              title="Eliminar horario"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
                         </div>
-                        {h.disponible && (
-                          <button
-                            type="button"
-                            onClick={() => handleEliminarHorario(h.id)}
-                            className="p-1.5 text-slate-400 hover:text-red-500 hover:bg-red-50 rounded-lg transition"
-                            title="Eliminar horario"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -956,154 +1186,794 @@ export default function FichaSolicitud() {
                   </button>
                 </div>
               </div>
-
-              {/* Modal para ver foto del hogar en grande */}
-              {fotoAmpliada && (
-                <div
-                  className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
-                  onClick={() => setFotoAmpliada(null)}
-                >
-                  <div className="relative max-w-3xl w-full" onClick={(e) => e.stopPropagation()}>
-                    <button
-                      type="button"
-                      onClick={() => setFotoAmpliada(null)}
-                      className="absolute -top-10 right-0 text-white hover:text-slate-300 flex items-center gap-1 text-sm font-bold"
-                    >
-                      <X className="w-5 h-5" /> Cerrar
-                    </button>
-                    <img
-                      src={fotoAmpliada}
-                      alt="Foto del hogar ampliada"
-                      className="w-full max-h-[80vh] object-contain rounded-2xl bg-black"
-                    />
-                  </div>
-                </div>
-              )}
             </div>
           )}
 
-          {/* ETAPA 3 */}
-          {tabActiva === 'documentos' && (
-            <div className="animate-fadeIn space-y-6 md:space-y-8">
-              <div className="border-b border-slate-100 pb-4">
-                <h2 className="text-lg md:text-xl font-extrabold text-slate-800">Verificación de Identidad</h2>
-                <p className="text-xs md:text-sm text-slate-400 mt-0.5">Etapa 3: Revisión de cédula y certificados adjuntos</p>
-              </div>
+          {/* ETAPA 3: VERIFICACIÓN LEGAL Y DOCUMENTACIÓN */}
+          {tabActiva === 'documentos' && (() => {
+            const listaDocs = Array.isArray(solicitud.documentos) ? solicitud.documentos : [];
 
-              {solicitud.documentos.length === 0 ? (
-                <p className="text-slate-400 text-sm italic py-8 text-center bg-slate-50 rounded-2xl">No hay documentos registrados.</p>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
-                  {solicitud.documentos.map((doc, idx) => (
-                    <div key={idx} className="border border-slate-200 rounded-2xl p-5 md:p-6 flex flex-col items-center text-center gap-3 bg-slate-50">
-                      <div className="w-12 h-12 md:w-14 md:h-14 bg-white rounded-full shadow flex items-center justify-center text-slate-400">
-                        <FileText className="w-5 h-5 md:w-6 md:h-6 shrink-0"/>
+            const parsearUrls = (valor) => {
+              if (!valor) return [];
+              if (Array.isArray(valor)) return valor.filter(Boolean);
+              if (typeof valor === 'string') {
+                try {
+                  const parsed = JSON.parse(valor);
+                  return Array.isArray(parsed) ? parsed.filter(Boolean) : [valor];
+                } catch {
+                  return [valor];
+                }
+              }
+              return [];
+            };
+
+            // 1. Cédula de identidad
+            const docCarnet =
+              listaDocs.find((d) => /carnet|c[eé]dula|identidad|dni/i.test(d.nombre || '')) ||
+              (solicitud.foto_cedula_url
+                ? { nombre: 'Cédula de Identidad', url: solicitud.foto_cedula_url }
+                : null);
+
+            // 2. Comprobante de ingresos / sueldo
+            const docIngresos =
+              listaDocs.find((d) => /ingreso|sueldo|liquidaci[oó]n|renta|boleta/i.test(d.nombre || '')) ||
+              (solicitud.comprobante_ingresos_url
+                ? { nombre: 'Comprobante de Ingresos', url: solicitud.comprobante_ingresos_url }
+                : null);
+
+            // 3. Comprobante de domicilio (luz/agua) y fotos del hogar
+            const docsDomicilioFromLista = listaDocs.filter((d) =>
+              /domicilio|luz|agua|servicio|direcci[oó]n|hogar|cuenta/i.test(d.nombre || '')
+            );
+            const urlsDomicilioDirectas = parsearUrls(solicitud.foto_domicilio_url);
+            const docsDomicilio =
+              docsDomicilioFromLista.length > 0
+                ? docsDomicilioFromLista
+                : urlsDomicilioDirectas.map((url, i) => ({
+                    nombre: `Comprobante Domicilio / Hogar #${i + 1}`,
+                    url,
+                  }));
+
+            // Otros documentos adicionales que no calcen en las 3 categorías anteriores
+            const urlsUsadas = new Set([
+              docCarnet?.url,
+              docIngresos?.url,
+              ...docsDomicilio.map((d) => d.url),
+            ].filter(Boolean));
+
+            const otrosDocs = listaDocs.filter((d) => d.url && !urlsUsadas.has(d.url));
+
+            // Conteo de requisitos legales cumplidos (de 3)
+            const totalCumplidos = [
+              Boolean(docCarnet?.url),
+              Boolean(docIngresos?.url),
+              docsDomicilio.length > 0,
+            ].filter(Boolean).length;
+
+            // Datos legales declarados por el adoptante para contrastar
+            const rutDeclarado = solicitud.postulante?.rut;
+            const direccionDeclarada =
+              solicitud.postulante?.ciudad && solicitud.postulante.ciudad !== 'No especificada'
+                ? solicitud.postulante.ciudad
+                : '';
+
+            return (
+              <div className="animate-fadeIn space-y-6 md:space-y-8">
+                {/* Encabezado con estado de cumplimiento legal */}
+                <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-lg md:text-xl font-extrabold text-slate-800">
+                      Verificación Legal y Documentación
+                    </h2>
+                    <p className="text-xs md:text-sm text-slate-400 mt-0.5">
+                      Etapa 3: Revisión de cédula de identidad, respaldo de ingresos y cuenta de luz/agua
+                    </p>
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-extrabold border self-start sm:self-auto ${
+                      totalCumplidos === 3
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-amber-50 text-amber-700 border-amber-200'
+                    }`}
+                  >
+                    {totalCumplidos === 3 ? (
+                      <CheckCircle className="w-4 h-4 text-emerald-500" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 text-amber-500" />
+                    )}
+                    {totalCumplidos}/3 Respaldos legales cargados
+                  </span>
+                </div>
+
+                {/* Ficha rápida de datos legales declarados para contrastar documentos */}
+                {(rutDeclarado || direccionDeclarada) && (
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    {rutDeclarado && (
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          RUT / Identificación declarada
+                        </p>
+                        <p className="text-sm font-extrabold text-slate-800">{rutDeclarado}</p>
                       </div>
-                      <p className="font-bold text-slate-700 text-sm md:text-base">{doc.nombre}</p>
+                    )}
+                    {direccionDeclarada && (
+                      <div className="sm:text-right">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                          Dirección declarada (contrastar con luz/agua)
+                        </p>
+                        <p className="text-sm font-extrabold text-slate-800">{direccionDeclarada}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Tarjetas de los 3 requisitos legales */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+                  {/* 1. CÉDULA DE IDENTIDAD */}
+                  <div
+                    className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition ${
+                      docCarnet?.url
+                        ? 'bg-white border-slate-200 shadow-sm'
+                        : 'bg-slate-50/70 border-dashed border-slate-200'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor: `${tema.principal}18`,
+                              color: tema.principal,
+                            }}
+                          >
+                            <CreditCard className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <h3 className="font-extrabold text-slate-800 text-sm">
+                              1. Cédula de Identidad
+                            </h3>
+                            <p className="text-[11px] text-slate-400">
+                              Carnet vigente por ambos lados
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full shrink-0 ${
+                            docCarnet?.url
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-amber-100 text-amber-700'
+                          }`}
+                        >
+                          {docCarnet?.url ? 'Adjuntado' : 'Pendiente'}
+                        </span>
+                      </div>
+
+                      {docCarnet?.url ? (
+                        <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 h-40 flex items-center justify-center">
+                          {esImagenUrl(docCarnet.url) ? (
+                            <img
+                              src={docCarnet.url}
+                              alt="Cédula de Identidad"
+                              onClick={() => setFotoAmpliada(docCarnet.url)}
+                              className="w-full h-full object-cover cursor-pointer hover:scale-105 transition"
+                            />
+                          ) : (
+                            <div className="flex flex-col items-center gap-1.5 text-slate-500 p-4 text-center">
+                              <FileText className="w-8 h-8 text-slate-400" />
+                              <span className="text-xs font-bold">Documento PDF adjunto</span>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="rounded-xl border border-dashed border-slate-200 bg-white h-40 flex items-center justify-center p-4 text-center">
+                          <p className="text-xs text-slate-400 italic">
+                            El postulante aún no ha subido su cédula de identidad.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {docCarnet?.url && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <a
+                          href={docCarnet.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 py-2.5 px-3 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-1.5 hover:opacity-90 transition"
+                          style={{ backgroundColor: tema.principal }}
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" /> Revisar
+                        </a>
+                        <a
+                          href={docCarnet.url}
+                          download
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                          title="Descargar cédula"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 2. COMPROBANTE DE INGRESOS */}
+                  <div
+                    className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition ${
+                      docIngresos?.url
+                        ? 'bg-white border-slate-200 shadow-sm'
+                        : 'bg-slate-50/70 border-dashed border-slate-200'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor: `${tema.principal}18`,
+                              color: tema.principal,
+                            }}
+                          >
+                            <Wallet className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <h3 className="font-extrabold text-slate-800 text-sm">
+                              2. Comprobante de Ingresos
+                            </h3>
+                            <p className="text-[11px] text-slate-400">
+                              Liquidación de sueldo o respaldo económico
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full shrink-0 ${
+                            docIngresos?.url
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-amber-100 text-amber-700'
+                          }`}
+                        >
+                          {docIngresos?.url ? 'Adjuntado' : 'Pendiente'}
+                        </span>
+                      </div>
+
+                      {docIngresos?.url ? (
+                        <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50 h-40 flex items-center justify-center">
+                          {esImagenUrl(docIngresos.url) ? (
+                            <img
+                              src={docIngresos.url}
+                              alt="Comprobante de Ingresos"
+                              onClick={() => setFotoAmpliada(docIngresos.url)}
+                              className="w-full h-full object-cover cursor-pointer hover:scale-105 transition"
+                            />
+                          ) : (
+                            <div className="flex flex-col items-center gap-1.5 text-slate-500 p-4 text-center">
+                              <FileText className="w-8 h-8 text-slate-400" />
+                              <span className="text-xs font-bold">Liquidación / PDF adjunto</span>
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div className="rounded-xl border border-dashed border-slate-200 bg-white h-40 flex items-center justify-center p-4 text-center">
+                          <p className="text-xs text-slate-400 italic">
+                            El postulante aún no ha subido comprobante de ingresos.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {docIngresos?.url && (
+                      <div className="flex items-center gap-2 pt-1">
+                        <a
+                          href={docIngresos.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex-1 py-2.5 px-3 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-1.5 hover:opacity-90 transition"
+                          style={{ backgroundColor: tema.principal }}
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" /> Revisar
+                        </a>
+                        <a
+                          href={docIngresos.url}
+                          download
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                          title="Descargar comprobante"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                        </a>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 3. COMPROBANTE DE DOMICILIO (LUZ / AGUA) Y HOGAR */}
+                  <div
+                    className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition ${
+                      docsDomicilio.length > 0
+                        ? 'bg-white border-slate-200 shadow-sm'
+                        : 'bg-slate-50/70 border-dashed border-slate-200'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <div
+                            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                            style={{
+                              backgroundColor: `${tema.principal}18`,
+                              color: tema.principal,
+                            }}
+                          >
+                            <MapPin className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <h3 className="font-extrabold text-slate-800 text-sm">
+                              3. Domicilio (Luz / Agua)
+                            </h3>
+                            <p className="text-[11px] text-slate-400">
+                              Boleta de servicios y fotos del hogar
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`text-[10px] font-extrabold px-2.5 py-1 rounded-full shrink-0 ${
+                            docsDomicilio.length > 0
+                              ? 'bg-emerald-100 text-emerald-700'
+                              : 'bg-amber-100 text-amber-700'
+                          }`}
+                        >
+                          {docsDomicilio.length > 0
+                            ? `${docsDomicilio.length} archivo${docsDomicilio.length > 1 ? 's' : ''}`
+                            : 'Pendiente'}
+                        </span>
+                      </div>
+
+                      {docsDomicilio.length > 0 ? (
+                        <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
+                          {docsDomicilio.map((item, idx) => (
+                            <div
+                              key={idx}
+                              className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80"
+                            >
+                              <div className="flex items-center gap-2.5 min-w-0">
+                                {esImagenUrl(item.url) ? (
+                                  <img
+                                    src={item.url}
+                                    alt={item.nombre}
+                                    onClick={() => setFotoAmpliada(item.url)}
+                                    className="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0 cursor-pointer"
+                                  />
+                                ) : (
+                                  <div className="w-10 h-10 rounded-lg bg-white border border-slate-200 flex items-center justify-center shrink-0 text-slate-500">
+                                    <FileText className="w-4 h-4" />
+                                  </div>
+                                )}
+                                <div className="min-w-0">
+                                  <p className="text-xs font-bold text-slate-700 truncate">
+                                    {item.nombre || `Comprobante / Foto #${idx + 1}`}
+                                  </p>
+                                  <p className="text-[10px] text-slate-400">
+                                    {esImagenUrl(item.url) ? 'Imagen adjunta' : 'Archivo PDF'}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <a
+                                  href={item.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="px-2.5 py-1.5 rounded-lg text-white font-bold text-[11px] hover:opacity-90 transition"
+                                  style={{ backgroundColor: tema.principal }}
+                                >
+                                  Ver
+                                </a>
+                                <a
+                                  href={item.url}
+                                  download
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition"
+                                  title="Descargar archivo"
+                                >
+                                  <Download className="w-3.5 h-3.5" />
+                                </a>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="rounded-xl border border-dashed border-slate-200 bg-white h-40 flex items-center justify-center p-4 text-center">
+                          <p className="text-xs text-slate-400 italic">
+                            Aún no se ha cargado boleta de luz/agua ni respaldo de dirección.
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {docsDomicilio.length > 0 && (
                       <a
-                        href={doc.url}
+                        href={docsDomicilio[0].url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="mt-1 md:mt-2 w-full py-2 md:py-2.5 bg-white border border-slate-200 text-slate-600 font-bold text-xs md:text-sm rounded-xl hover:bg-slate-100 flex items-center justify-center gap-2 transition"
+                        className="w-full py-2.5 px-3 rounded-xl text-white font-bold text-xs flex items-center justify-center gap-1.5 hover:opacity-90 transition"
+                        style={{ backgroundColor: tema.principal }}
                       >
-                        <Download className="w-4 h-4 shrink-0"/> Descargar
+                        <ExternalLink className="w-3.5 h-3.5" /> Abrir comprobante principal
                       </a>
+                    )}
+                  </div>
+                </div>
+
+                {/* Otros documentos adicionales si existieran */}
+                {otrosDocs.length > 0 && (
+                  <div className="space-y-3 pt-2">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">
+                      Otros archivos adjuntos ({otrosDocs.length})
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                      {otrosDocs.map((doc, idx) => (
+                        <div
+                          key={idx}
+                          className="border border-slate-200 rounded-2xl p-4 flex items-center justify-between gap-3 bg-slate-50"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <FileText className="w-5 h-5 text-slate-400 shrink-0" />
+                            <p className="font-bold text-slate-700 text-xs truncate">{doc.nombre}</p>
+                          </div>
+                          <a
+                            href={doc.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-3 py-1.5 bg-white border border-slate-200 text-slate-600 font-bold text-xs rounded-xl hover:bg-slate-100 flex items-center gap-1 shrink-0 transition"
+                          >
+                            <Download className="w-3.5 h-3.5" /> Abrir
+                          </a>
+                        </div>
+                      ))}
                     </div>
-                  ))}
-                </div>
-              )}
+                  </div>
+                )}
 
-              <div className="flex flex-col-reverse sm:flex-row justify-between items-stretch sm:items-center pt-6 border-t border-slate-100 gap-3">
-                <button
-                  onClick={() => setTabActiva('evaluacion')}
-                  className="w-full sm:w-auto px-6 py-3 rounded-xl text-slate-600 bg-slate-100 font-bold hover:bg-slate-200 text-sm flex items-center justify-center gap-2"
-                >
-                  <ArrowLeft className="w-4 h-4"/> Volver
-                </button>
-                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-3">
+                {/* Aviso si faltan documentos antes de pasar a Cierre y Contrato */}
+                {totalCumplidos < 3 && (
+                  <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs md:text-sm">
+                    <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+                    <p>
+                      Faltan <strong>{3 - totalCumplidos}</strong> respaldo(s) legal(es) por cargar. Verifica que el postulante haya subido su cédula, comprobante de ingresos y boleta de luz/agua antes de avanzar a <strong>Cierre y Contrato</strong>.
+                    </p>
+                  </div>
+                )}
+
+                {/* Botones de navegación y decisión */}
+                <div className="flex flex-col-reverse sm:flex-row justify-between items-stretch sm:items-center pt-6 border-t border-slate-100 gap-3">
                   <button
-                    onClick={() => setModalRechazo(true)}
-                    disabled={enviandoAccion || solicitud.estado === 'Rechazada'}
-                    className="w-full sm:w-auto px-6 py-3 rounded-xl text-red-600 bg-red-50 border border-red-200 font-bold hover:bg-red-100 transition flex items-center justify-center gap-2 text-sm disabled:opacity-50"
+                    onClick={() => setTabActiva('evaluacion')}
+                    className="w-full sm:w-auto px-6 py-3 rounded-xl text-slate-600 bg-slate-100 font-bold hover:bg-slate-200 text-sm flex items-center justify-center gap-2"
                   >
-                    <XCircle className="w-5 h-5 shrink-0"/> Rechazar
+                    <ArrowLeft className="w-4 h-4" /> Volver
                   </button>
-                  <button
-                    onClick={() => avanzarEtapaInteligente('historial', 'Cierre y Contrato')}
-                    disabled={enviandoAccion}
-                    className="w-full sm:w-auto px-6 py-3 rounded-xl text-white font-bold flex items-center justify-center gap-2 shadow-sm transition hover:opacity-90 disabled:opacity-50 text-sm"
-                    style={{ backgroundColor: tema.principal }}
-                  >
-                    Cierre y Contrato <ArrowRight className="w-5 h-5 shrink-0"/>
-                  </button>
+                  <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-3">
+                    <button
+                      onClick={() => setModalRechazo(true)}
+                      disabled={enviandoAccion || solicitud.estado === 'Rechazada'}
+                      className="w-full sm:w-auto px-6 py-3 rounded-xl text-red-600 bg-red-50 border border-red-200 font-bold hover:bg-red-100 transition flex items-center justify-center gap-2 text-sm disabled:opacity-50"
+                    >
+                      <XCircle className="w-5 h-5 shrink-0" /> Rechazar
+                    </button>
+                    <button
+                      onClick={() => avanzarEtapaInteligente('historial', 'Cierre y Contrato')}
+                      disabled={enviandoAccion}
+                      className="w-full sm:w-auto px-6 py-3 rounded-xl text-white font-bold flex items-center justify-center gap-2 shadow-sm transition hover:opacity-90 disabled:opacity-50 text-sm"
+                      style={{ backgroundColor: tema.principal }}
+                    >
+                      Cierre y Contrato <ArrowRight className="w-5 h-5 shrink-0" />
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
-          {/* ETAPA 4 */}
-          {tabActiva === 'historial' && (
-            <div className="animate-fadeIn space-y-6 md:space-y-8">
-              <div className="border-b border-slate-100 pb-4">
-                <h2 className="text-lg md:text-xl font-extrabold text-slate-800">Cierre y Contrato</h2>
-                <p className="text-xs md:text-sm text-slate-400 mt-0.5">Etapa 4: Finalización del proceso de adopción</p>
-              </div>
+          {/* ETAPA 4: CIERRE Y CONTRATO */}
+          {tabActiva === 'historial' && (() => {
+            const tieneCedula = Boolean(solicitud.foto_cedula_url);
+            const tieneIngresos = Boolean(solicitud.comprobante_ingresos_url);
+            const urlsDomicilio = Array.isArray(solicitud.foto_domicilio_url)
+              ? solicitud.foto_domicilio_url
+              : [];
+            const tieneDomicilio = urlsDomicilio.length > 0;
+            const totalDocsCierre = [tieneCedula, tieneIngresos, tieneDomicilio].filter(Boolean).length;
 
-              {solicitud.estado === 'Aprobada' ? (
-                <div className="flex flex-col items-center justify-center py-10 px-4 bg-emerald-50 border border-emerald-100 rounded-2xl">
-                  <CheckCircle className="w-12 h-12 text-emerald-500 mb-4" />
-                  <h3 className="font-bold text-emerald-800 text-lg mb-2">Adopción aprobada</h3>
-                  <p className="text-emerald-700 text-sm text-center max-w-md">
-                    Esta postulación ya fue aprobada y el postulante fue notificado correctamente.
-                  </p>
-                </div>
-              ) : solicitud.estado === 'Rechazada' ? (
-                <div className="flex flex-col items-center justify-center py-10 px-4 bg-red-50 border border-red-100 rounded-2xl">
-                  <XCircle className="w-12 h-12 text-red-400 mb-4" />
-                  <h3 className="font-bold text-red-800 text-lg mb-2">Solicitud rechazada</h3>
-                  <p className="text-red-700 text-sm text-center max-w-md">
-                    Esta postulación fue cerrada como rechazada y no puede aprobarse.
-                  </p>
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-10 px-4 bg-slate-50 border border-slate-100 rounded-2xl">
-                  <ShieldCheck className="w-12 h-12 text-slate-300 mb-4" />
-                  <h3 className="font-bold text-slate-700 text-lg mb-2">Preparando cierre legal</h3>
-                  <p className="text-slate-500 text-sm text-center max-w-md">
-                    Asegúrate de haber revisado los documentos y las notas de evaluación antes de aprobar definitivamente esta solicitud.
-                  </p>
-                </div>
-              )}
-
-              <div className="flex flex-col-reverse sm:flex-row justify-between items-stretch sm:items-center pt-6 border-t border-slate-100 gap-3">
-                <button
-                  onClick={() => setTabActiva('documentos')}
-                  className="w-full sm:w-auto px-6 py-3 rounded-xl text-slate-600 bg-slate-100 font-bold hover:bg-slate-200 text-sm flex items-center justify-center gap-2"
-                >
-                  <ArrowLeft className="w-4 h-4"/> Volver
-                </button>
-                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-3">
-                  <button
-                    onClick={() => setModalRechazo(true)}
-                    disabled={enviandoAccion || solicitud.estado === 'Rechazada'}
-                    className="w-full sm:w-auto px-6 py-3 rounded-xl text-red-600 bg-red-50 border border-red-200 font-bold hover:bg-red-100 transition flex items-center justify-center gap-2 text-sm disabled:opacity-50"
+            return (
+              <div className="animate-fadeIn space-y-6 md:space-y-8">
+                <div className="border-b border-slate-100 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-lg md:text-xl font-extrabold text-slate-800">Cierre y Contrato</h2>
+                    <p className="text-xs md:text-sm text-slate-400 mt-0.5">Etapa 4: Verificación final antes de aprobar la adopción</p>
+                  </div>
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold border self-start sm:self-auto ${
+                      totalDocsCierre === 3
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-amber-50 text-amber-700 border-amber-200'
+                    }`}
                   >
-                    <XCircle className="w-5 h-5 shrink-0"/> Rechazar
-                  </button>
+                    <ShieldCheck className="w-4 h-4" />
+                    Expediente: {totalDocsCierre}/3 documentos
+                  </span>
+                </div>
+
+                {solicitud.estado === 'Aprobada' ? (
+                  <div className="flex flex-col items-center justify-center py-10 px-4 bg-emerald-50 border border-emerald-100 rounded-2xl text-center">
+                    <CheckCircle className="w-12 h-12 text-emerald-500 mb-4" />
+                    <h3 className="font-extrabold text-emerald-800 text-lg mb-2">¡Adopción aprobada!</h3>
+                    <p className="text-emerald-700 text-sm max-w-md">
+                      La adopción de <strong>{solicitud.mascota.nombre}</strong> por{' '}
+                      <strong>{solicitud.postulante.nombre}</strong> fue aprobada y el postulante ya fue notificado.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setTabActiva('documentos')}
+                      className="mt-5 px-4 py-2 rounded-xl bg-white border border-emerald-200 text-emerald-700 font-bold text-xs hover:bg-emerald-100/60 transition"
+                    >
+                      Ver expediente documental archivado →
+                    </button>
+                  </div>
+                ) : solicitud.estado === 'Rechazada' ? (
+                  <div className="flex flex-col items-center justify-center py-10 px-4 bg-red-50 border border-red-100 rounded-2xl text-center">
+                    <XCircle className="w-12 h-12 text-red-400 mb-4" />
+                    <h3 className="font-bold text-red-800 text-lg mb-2">Solicitud rechazada</h3>
+                    <p className="text-red-700 text-sm max-w-md">
+                      Esta postulación fue cerrada como rechazada y no puede aprobarse.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="space-y-6">
+                    {/* Resumen consolidado del expediente */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Tarjeta 1: Datos de las partes y evaluación */}
+                      <div className="p-5 bg-slate-50 border border-slate-200/80 rounded-2xl space-y-3">
+                        <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                          Resumen de la Adopción
+                        </h3>
+                        <div className="space-y-2 text-sm">
+                          <div className="flex justify-between gap-2">
+                            <span className="text-slate-500">Adoptante</span>
+                            <span className="font-bold text-slate-800 text-right">{solicitud.postulante.nombre}</span>
+                          </div>
+                          {solicitud.postulante.rut && (
+                            <div className="flex justify-between gap-2">
+                              <span className="text-slate-500">RUT</span>
+                              <span className="font-bold text-slate-800">{solicitud.postulante.rut}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between gap-2">
+                            <span className="text-slate-500">Mascota</span>
+                            <span className="font-bold text-slate-800">{solicitud.mascota.nombre}</span>
+                          </div>
+                          <div className="flex justify-between gap-2">
+                            <span className="text-slate-500">Dirección</span>
+                            <span className="font-medium text-slate-700 text-right">{solicitud.postulante.ciudad}</span>
+                          </div>
+                          <div className="flex justify-between gap-2 pt-2 border-t border-slate-200/70">
+                            <span className="text-slate-500">Evaluación (Etapa 2)</span>
+                            <span className={`font-bold ${checklistCompleto ? 'text-emerald-600' : 'text-amber-600'}`}>
+                              {checksMarcados}/3 checks completados
+                            </span>
+                          </div>
+                        </div>
+
+                        {notasInternas.trim() && (
+                          <div className="mt-2 p-3 rounded-xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900">
+                            <p className="font-extrabold mb-0.5">Notas internas:</p>
+                            <p className="line-clamp-3">{notasInternas}</p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Tarjeta 2: Semáforo de documentos con acceso rápido */}
+                      <div className="p-5 bg-slate-50 border border-slate-200/80 rounded-2xl flex flex-col justify-between gap-4">
+                        <div className="space-y-3">
+                          <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                            Respaldos Legales Adjuntos
+                          </h3>
+
+                          <div className="space-y-2.5 text-sm">
+                            <div className="flex items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200/70">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <CreditCard className="w-4 h-4 text-slate-400 shrink-0" />
+                                <span className="text-xs font-bold text-slate-700 truncate">Cédula de Identidad</span>
+                              </div>
+                              {tieneCedula ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    esImagenUrl(solicitud.foto_cedula_url)
+                                      ? setFotoAmpliada(solicitud.foto_cedula_url)
+                                      : window.open(solicitud.foto_cedula_url, '_blank', 'noopener,noreferrer')
+                                  }
+                                  className="text-xs font-extrabold text-emerald-600 hover:underline shrink-0 cursor-pointer"
+                                >
+                                  Ver archivo ↗
+                                </button>
+                              ) : (
+                                <span className="text-xs font-bold text-amber-600 shrink-0">Pendiente</span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200/70">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Wallet className="w-4 h-4 text-slate-400 shrink-0" />
+                                <span className="text-xs font-bold text-slate-700 truncate">Comprobante de Ingresos</span>
+                              </div>
+                              {tieneIngresos ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    esImagenUrl(solicitud.comprobante_ingresos_url)
+                                      ? setFotoAmpliada(solicitud.comprobante_ingresos_url)
+                                      : window.open(solicitud.comprobante_ingresos_url, '_blank', 'noopener,noreferrer')
+                                  }
+                                  className="text-xs font-extrabold text-emerald-600 hover:underline shrink-0 cursor-pointer"
+                                >
+                                  Ver archivo ↗
+                                </button>
+                              ) : (
+                                <span className="text-xs font-bold text-amber-600 shrink-0">Pendiente</span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center justify-between gap-2 bg-white p-2.5 rounded-xl border border-slate-200/70">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <MapPin className="w-4 h-4 text-slate-400 shrink-0" />
+                                <span className="text-xs font-bold text-slate-700 truncate">
+                                  Domicilio / Hogar ({urlsDomicilio.length})
+                                </span>
+                              </div>
+                              {tieneDomicilio ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    esImagenUrl(urlsDomicilio[0])
+                                      ? setFotoAmpliada(urlsDomicilio[0])
+                                      : window.open(urlsDomicilio[0], '_blank', 'noopener,noreferrer')
+                                  }
+                                  className="text-xs font-extrabold text-emerald-600 hover:underline shrink-0 cursor-pointer"
+                                >
+                                  Ver archivo ↗
+                                </button>
+                              ) : (
+                                <span className="text-xs font-bold text-amber-600 shrink-0">Pendiente</span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => setTabActiva('documentos')}
+                          className="text-xs font-extrabold hover:underline text-left cursor-pointer"
+                          style={{ color: tema.principal }}
+                        >
+                          Revisar todos los documentos en Etapa 3 →
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Advertencia si faltan respaldos antes de aprobar */}
+                    {totalDocsCierre < 3 && (
+                      <div className="flex items-start gap-3 p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs md:text-sm">
+                        <AlertCircle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
+                        <p>
+                          Aún hay <strong>{3 - totalDocsCierre}</strong> respaldo(s) legal(es) sin cargar en el expediente. Confirma que recibiste la documentación completa antes de aprobar definitivamente.
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Checklist de seguridad previo a habilitar el botón de Aprobar */}
+                    <div className="p-5 bg-white border-2 border-slate-200/90 rounded-2xl space-y-3.5">
+                      <div className="flex items-center gap-2 text-slate-800 font-extrabold text-sm">
+                        <ShieldCheck className="w-5 h-5 text-emerald-500 shrink-0" />
+                        <span>Confirmación obligatoria para aprobar la adopción</span>
+                      </div>
+
+                      <label className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 transition cursor-pointer text-xs md:text-sm text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={checkDocumentos}
+                          onChange={(e) => setCheckDocumentos(e.target.checked)}
+                          className="mt-0.5 w-4 h-4 rounded accent-emerald-500 cursor-pointer shrink-0"
+                        />
+                        <span>
+                          Verifiqué la identidad, respaldo económico, comprobante de domicilio y evaluación del hogar de{' '}
+                          <strong>{solicitud.postulante.nombre}</strong>.
+                        </span>
+                      </label>
+
+                      <label className="flex items-start gap-3 p-3 rounded-xl bg-slate-50 hover:bg-slate-100/80 transition cursor-pointer text-xs md:text-sm text-slate-700">
+                        <input
+                          type="checkbox"
+                          checked={checkContrato}
+                          onChange={(e) => setCheckContrato(e.target.checked)}
+                          className="mt-0.5 w-4 h-4 rounded accent-emerald-500 cursor-pointer shrink-0"
+                        />
+                        <span>
+                          El postulante acepta el contrato y compromiso de tenencia responsable (Ley N° 21.020) para adoptar a{' '}
+                          <strong>{solicitud.mascota.nombre}</strong>.
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-col-reverse sm:flex-row justify-between items-stretch sm:items-center pt-6 border-t border-slate-100 gap-3">
                   <button
-                    onClick={() => avanzarEtapaInteligente('historial', 'Aprobada')}
-                    disabled={enviandoAccion || solicitud.estado === 'Aprobada' || solicitud.estado === 'Rechazada'}
-                    className="w-full sm:w-auto px-6 py-3 rounded-xl text-white font-bold flex items-center justify-center gap-2 text-sm bg-emerald-500 hover:bg-emerald-600 transition shadow-sm disabled:opacity-50"
+                    onClick={() => setTabActiva('documentos')}
+                    className="w-full sm:w-auto px-6 py-3 rounded-xl text-slate-600 bg-slate-100 font-bold hover:bg-slate-200 text-sm flex items-center justify-center gap-2"
                   >
-                    <CheckCircle className="w-5 h-5 shrink-0"/> {solicitud.estado === 'Aprobada' ? 'Aprobada' : 'Aprobar Adopción'}
+                    <ArrowLeft className="w-4 h-4"/> Volver
                   </button>
+                  <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-3">
+                    <button
+                      onClick={() => setModalRechazo(true)}
+                      disabled={enviandoAccion || solicitud.estado === 'Rechazada'}
+                      className="w-full sm:w-auto px-6 py-3 rounded-xl text-red-600 bg-red-50 border border-red-200 font-bold hover:bg-red-100 transition flex items-center justify-center gap-2 text-sm disabled:opacity-50"
+                    >
+                      <XCircle className="w-5 h-5 shrink-0"/> Rechazar
+                    </button>
+                    <button
+                      onClick={() => avanzarEtapaInteligente('historial', 'Aprobada')}
+                      disabled={
+                        enviandoAccion ||
+                        solicitud.estado === 'Aprobada' ||
+                        solicitud.estado === 'Rechazada' ||
+                        !checkDocumentos ||
+                        !checkContrato
+                      }
+                      title={!checkDocumentos || !checkContrato ? 'Marca las 2 confirmaciones obligatorias para habilitar la aprobación' : ''}
+                      className="w-full sm:w-auto px-6 py-3 rounded-xl text-white font-bold flex items-center justify-center gap-2 text-sm bg-emerald-500 hover:bg-emerald-600 transition shadow-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <CheckCircle className="w-5 h-5 shrink-0"/> {solicitud.estado === 'Aprobada' ? 'Aprobada' : 'Aprobar Adopción'}
+                    </button>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
+            );
+          })()}
 
         </div>
       </main>
+
+      {/* Modal global para ver imágenes (fotos del hogar o documentos) en grande */}
+      {fotoAmpliada && (
+        <div
+          className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+          onClick={() => setFotoAmpliada(null)}
+        >
+          <div className="relative max-w-3xl w-full" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setFotoAmpliada(null)}
+              className="absolute -top-10 right-0 text-white hover:text-slate-300 flex items-center gap-1 text-sm font-bold"
+            >
+              <X className="w-5 h-5" /> Cerrar
+            </button>
+            <img
+              src={fotoAmpliada}
+              alt="Vista ampliada"
+              className="w-full max-h-[80vh] object-contain rounded-2xl bg-black"
+            />
+          </div>
+        </div>
+      )}
       
       {/* Estilos para ocultar la barra de scroll en las pestañas móviles */}
       <style dangerouslySetInnerHTML={{__html: `
