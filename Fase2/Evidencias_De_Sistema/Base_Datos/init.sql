@@ -70,7 +70,8 @@ CREATE TABLE Postulaciones (
   composicion_hogar VARCHAR(255),
   otras_mascotas VARCHAR(255),
   tiempo_solas VARCHAR(100),
-  motivacion TEXT
+  motivacion TEXT,
+  motivo_rechazo varchar(255)
 );
 
 
@@ -101,8 +102,9 @@ CREATE TABLE Contratos_Adopcion (
   ip_firma VARCHAR(50),
   hash_documento VARCHAR(255),
   estampa_tiempo TIMESTAMP,
-  estado_firma VARCHAR(50) DEFAULT 'Pendiente',
-  user_agent_firma TEXT
+  estado_firma VARCHAR(50) DEFAULT 'borrador',
+  user_agent_firma TEXT,
+  clausulas_personalizadas TEXT
 );
 
 

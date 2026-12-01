@@ -3,6 +3,38 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+function obtenerClausulasFormateadas(clausulasPersonalizadas) {
+    const porDefecto = [
+        '1. Brindar alimentación adecuada, agua fresca, refugio seguro, higiene y trato digno durante toda la vida del animal.',
+        '2. Mantener sus controles veterinarios, vacunas, desparasitaciones y cumplir con la esterilización en caso de encontrarse pendiente.',
+        '3. Registrar o actualizar la inscripción del animal en el Registro Nacional de Mascotas y no abandonarlo, cederlo ni regalarlo a terceros sin previa autorización de la fundación.',
+        '4. Permitir el seguimiento post-adopción acordado con la fundación para velar por el bienestar de la mascota.',
+        '5. Aceptar que la firma electrónica simple estampada en este acto junto con la verificación OTP constituye manifestación válida de voluntad conforme a la Ley N° 19.799.'
+    ];
+
+    if (!clausulasPersonalizadas) return porDefecto;
+
+    if (Array.isArray(clausulasPersonalizadas)) {
+        const limpias = clausulasPersonalizadas.map(c => String(c).trim()).filter(Boolean);
+        return limpias.length > 0 ? limpias : porDefecto;
+    }
+
+    const texto = String(clausulasPersonalizadas).trim();
+    if (!texto) return porDefecto;
+
+    try {
+        const parsed = JSON.parse(texto);
+        if (Array.isArray(parsed)) {
+            const limpias = parsed.map(c => String(c).trim()).filter(Boolean);
+            return limpias.length > 0 ? limpias : porDefecto;
+        }
+    } catch {
+    }
+
+    const lineas = texto.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+    return lineas.length > 0 ? lineas : porDefecto;
+}
+
 const generarContratoPDF = (datos) => {
     return new Promise((resolve, reject) => {
         try {
@@ -25,34 +57,26 @@ const generarContratoPDF = (datos) => {
                 timeZone: 'America/Santiago'
             });
 
-            doc
-                .rect(0, 0, doc.page.width, 90)
-                .fill(colorPrimario);
+            doc.rect(0, 0, doc.page.width, 88).fill(colorPrimario);
 
             doc
                 .fillColor('#FFFFFF')
                 .fontSize(18)
                 .font('Helvetica-Bold')
-                .text('CONTRATO DE ADOPCIÓN RESPONSABLE', 50, 28);
+                .text('CONTRATO DE ADOPCIÓN RESPONSABLE', 50, 26);
 
             doc
                 .fontSize(10)
                 .font('Helvetica')
                 .text(
-                    `${datos.nombreRefugio || 'Fundación Rescatista'} • Plataforma Huellita Segura`,
+                    `Folio #${datos.contratoId} • Emitido por ${datos.nombreRefugio || 'Fundación Rescatista'} • Ley N° 21.020 y Ley N° 19.799`,
                     50,
-                    54
+                    52
                 );
 
             doc.moveDown(3);
             doc.fillColor('#0F172A');
 
-            doc
-                .fontSize(11)
-                .font('Helvetica-Bold')
-                .text(`FOLIO CONTRATO N° ${String(datos.contratoId).padStart(6, '0')}`, { align: 'right' });
-
-            doc.moveDown(0.5);
             doc
                 .fontSize(10)
                 .font('Helvetica')
@@ -63,67 +87,66 @@ const generarContratoPDF = (datos) => {
                     `RUT ${datos.rutAdoptante || 'No informado'}, correo electrónico ${datos.emailAdoptante}, ` +
                     `teléfono ${datos.telefonoAdoptante || 'No informado'}, con domicilio en ` +
                     `${datos.direccionAdoptante || 'No informado'}, en adelante "EL ADOPTANTE", ` +
-                    `se celebra el presente Contrato de Adopción Responsable conforme a la Ley N° 21.020:`,
+                    `se celebra el presente Contrato de Adopción Responsable:`,
                     { align: 'justify', lineGap: 3 }
                 );
 
-            doc.moveDown(1.2);
+            doc.moveDown(1);
 
             doc
-                .fontSize(12)
+                .fontSize(11.5)
                 .font('Helvetica-Bold')
                 .fillColor(colorPrimario)
-                .text('1. IDENTIFICACIÓN DEL ANIMAL DE COMPAÑÍA');
-
-            doc.moveDown(0.4);
-            doc.fillColor('#0F172A').fontSize(10).font('Helvetica');
-
-            const fichaMascota = [
-                `• Nombre: ${datos.nombreAnimal}`,
-                `• Especie / Raza: ${datos.especieAnimal || 'No especificada'} / ${datos.razaAnimal || 'Mestizo'}`,
-                `• Sexo / Edad: ${datos.sexoAnimal || 'No especificado'} / ${datos.edadAnimal || 'No especificada'}`,
-                `• Código Microchip (Ley 21.020): ${datos.microchipAnimal || 'Pendiente de implantación'}`
-            ];
-
-            fichaMascota.forEach((linea) => {
-                doc.text(linea, { indent: 12, lineGap: 2 });
-            });
-
-            doc.moveDown(1.2);
-
-            doc
-                .fontSize(12)
-                .font('Helvetica-Bold')
-                .fillColor(colorPrimario)
-                .text('2. OBLIGACIONES DE TENENCIA RESPONSABLE (LEY N° 21.020)');
+                .text('1. IDENTIFICACIÓN Y FICHA CLÍNICA DE LA MASCOTA');
 
             doc.moveDown(0.4);
             doc.fillColor('#0F172A').fontSize(9.5).font('Helvetica');
 
-            const clausulas = [
-                'PRIMERO: El Adoptante declara recibir al animal individualizado en buen estado general, obligándose a proporcionarle alimentación adecuada, agua fresca, refugio protegido de las inclemencias climáticas y atención médico-veterinaria oportuna.',
-                'SEGUNDO: Queda estrictamente prohibido el abandono, maltrato, encadenamiento permanente o cesión a terceros sin autorización previa y por escrito del Refugio.',
-                'TERCERO: El Adoptante se compromete a mantener vigente la inscripción en el Registro Nacional de Mascotas y Animales de Compañía, así como a facilitar instancias de seguimiento post-adopción.'
+            const estadoEsterilizado = datos.esterilizado === true ? 'Sí' : (datos.esterilizado === false ? 'No' : 'No informado');
+            const estadoVacunas = datos.vacunasAlDia === true ? 'Sí' : (datos.vacunasAlDia === false ? 'No' : 'No informado');
+
+            const fichaMascota = [
+                `• Nombre: ${datos.nombreAnimal}   |   Especie / Raza: ${datos.especieAnimal || 'No especificada'} / ${datos.razaAnimal || 'Mestizo'}`,
+                `• Sexo / Edad: ${datos.sexoAnimal || 'No especificado'} / ${datos.edadAnimal || 'No especificada'}   |   Peso: ${datos.pesoKg ? `${datos.pesoKg} kg` : 'No registrado'}`,
+                `• Código Microchip (Ley 21.020): ${datos.microchipAnimal || 'Pendiente de implantación'}`,
+                `• Estado Sanitario: Esterilizado: ${estadoEsterilizado}   |   Vacunas al día: ${estadoVacunas}`,
+                ...(datos.observacionesMedicas ? [`• Observaciones médicas: ${datos.observacionesMedicas}`] : [])
             ];
 
-            clausulas.forEach((clausula) => {
-                doc.text(clausula, { align: 'justify', lineGap: 2 });
-                doc.moveDown(0.5);
+            fichaMascota.forEach((linea) => {
+                doc.text(linea, { indent: 10, lineGap: 2 });
             });
 
-            doc.moveDown(0.8);
+            doc.moveDown(1);
 
             doc
-                .fontSize(12)
+                .fontSize(11.5)
                 .font('Helvetica-Bold')
                 .fillColor(colorPrimario)
-                .text('3. CERTIFICACIÓN DE FIRMA ELECTRÓNICA SIMPLE (LEY N° 19.799)');
+                .text('2. COMPROMISOS DE TENENCIA RESPONSABLE (LEY N° 21.020)');
 
-            doc.moveDown(0.5);
+            doc.moveDown(0.4);
+            doc.fillColor('#0F172A').fontSize(9.5).font('Helvetica');
+
+            const clausulas = obtenerClausulasFormateadas(datos.clausulasPersonalizadas);
+            clausulas.forEach((clausula) => {
+                doc.text(clausula, { align: 'justify', lineGap: 2 });
+                doc.moveDown(0.4);
+            });
+
+            doc.moveDown(0.6);
+
+            doc
+                .fontSize(11.5)
+                .font('Helvetica-Bold')
+                .fillColor(colorPrimario)
+                .text('3. CERTIFICADO DE FIRMA ELECTRÓNICA SIMPLE (LEY N° 19.799)');
+
+            doc.moveDown(0.4);
 
             const boxTop = doc.y;
             doc
-                .rect(50, boxTop, doc.page.width - 100, 115)
+                .rect(50, boxTop, doc.page.width - 100, 110)
                 .fillAndStroke('#F8FAFC', '#CBD5E1');
 
             if (datos.rutaFirmaFisica && fs.existsSync(datos.rutaFirmaFisica)) {
@@ -138,23 +161,22 @@ const generarContratoPDF = (datos) => {
                 .fillColor('#334155')
                 .fontSize(8.5)
                 .font('Helvetica-Bold')
-                .text('FIRMADO ELECTRÓNICAMENTE POR:', 240, boxTop + 14);
+                .text('FIRMADO ELECTRÓNICAMENTE POR:', 235, boxTop + 14);
 
             doc
                 .font('Helvetica')
-                .text(`Firmante: ${datos.nombreAdoptante} (${datos.rutAdoptante || 'RUT verificado'})`, 240, boxTop + 28)
-                .text(`Código OTP Validado: ${datos.codigoOtp}`, 240, boxTop + 42)
-                .text(`Estampa de Tiempo: ${fechaEmision}`, 240, boxTop + 56)
-                .text(`Dirección IP Origen: ${datos.ipFirma}`, 240, boxTop + 70)
-                .text(`Validez Legal: Firma Electrónica Simple - Ley N° 19.799`, 240, boxTop + 84);
+                .text(`Firmante: ${datos.nombreAdoptante} (${datos.rutAdoptante || 'RUT verificado'})`, 235, boxTop + 28)
+                .text(`Código OTP Validado: ${datos.codigoOtp}`, 235, boxTop + 42)
+                .text(`Fecha y hora de firma: ${fechaEmision}`, 235, boxTop + 56)
+                .text(`IP de firma: ${datos.ipFirma}`, 235, boxTop + 70)
+                .text(`Validez Legal: Firma Electrónica Simple - Ley N° 19.799`, 235, boxTop + 84);
 
-            doc.y = boxTop + 130;
+            doc.y = boxTop + 122;
             doc
                 .fontSize(8)
                 .fillColor('#64748B')
                 .text(
-                    'Documento generado automáticamente por Huellita Segura. La integridad criptográfica (SHA-256) ' +
-                    'de este archivo se encuentra registrada en la bitácora inalterable del sistema.',
+                    'Documento inmutable generado por Huellita Segura. Su huella criptográfica SHA-256 se encuentra almacenada en la base de datos de auditoría.',
                     50,
                     doc.y,
                     { align: 'center' }

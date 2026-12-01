@@ -3,13 +3,13 @@ const router = express.Router();
 const db = require('../db');
 const multer = require('multer');
 const path = require('path');
+const { crearUploader, construirUrlPublica } = require('../utils/uploadHelper');
 
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, 'uploads/'),
-    filename: (req, file, cb) => {
-        cb(null, `${Date.now()}-${file.fieldname}${path.extname(file.originalname)}`);
-    }
-});
+
+const upload = crearUploader((file) =>
+    file.fieldname === 'pdf_ficha' ? 'fichas-clinicas' : 'mascotas'
+);
+
 
 const fileFilter = (req, file, cb) => {
     if (file.fieldname === 'foto') {
@@ -23,11 +23,6 @@ const fileFilter = (req, file, cb) => {
     cb(new Error(`Campo de archivo no esperado: ${file.fieldname}`));
 };
 
-const upload = multer({
-    storage,
-    limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB máx
-    fileFilter
-});
 
 const subirArchivosAnimal = upload.fields([
     { name: 'foto', maxCount: 1 },
@@ -120,8 +115,8 @@ router.post('/', subirArchivosAnimal, async (req, res) => {
         } = req.body;
 
         const microchipFinal = (!microchip || microchip === "" || microchip === "null") ? null : microchip;
-        const fotoUrl = req.files?.['foto']?.[0] ? `/uploads/${req.files['foto'][0].filename}` : null;
-        const pdfUrl = req.files?.['pdf_ficha']?.[0] ? `/uploads/${req.files['pdf_ficha'][0].filename}` : null;
+        const fotoUrl = req.files?.['foto']?.[0] ? construirUrlPublica('mascotas', req.files['foto'][0].filename) : null;
+        const pdfUrl = req.files?.['pdf_ficha']?.[0] ? construirUrlPublica('fichas-clinicas', req.files['pdf_ficha'][0].filename) : null;
 
         const esEsterilizado = esterilizado === true || esterilizado === 'true';
         const tieneVacunas = vacunas_al_dia === true || vacunas_al_dia === 'true';
@@ -165,8 +160,8 @@ router.put('/:id', subirArchivosAnimal, async (req, res) => {
         } = req.body;
 
         const microchipFinal = (!microchip || microchip === "" || microchip === "null") ? null : microchip;
-        const nuevaFotoUrl = req.files?.['foto']?.[0] ? `/uploads/${req.files['foto'][0].filename}` : null;
-        const nuevoPdfUrl = req.files?.['pdf_ficha']?.[0] ? `/uploads/${req.files['pdf_ficha'][0].filename}` : null;
+        const nuevaFotoUrl = req.files?.['foto']?.[0] ? construirUrlPublica('mascotas', req.files['foto'][0].filename) : null;
+        const nuevoPdfUrl = req.files?.['pdf_ficha']?.[0] ? construirUrlPublica('fichas-clinicas', req.files['pdf_ficha'][0].filename) : null;
 
         const esEsterilizado = esterilizado === true || esterilizado === 'true';
         const tieneVacunas = vacunas_al_dia === true || vacunas_al_dia === 'true';
