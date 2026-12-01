@@ -5,13 +5,13 @@ const multer = require('multer');
 const path = require('path');
 const nodemailer = require('nodemailer');
 const { generarCorreoPostulacion } = require('../utils/emailPostulaciones');
+const { crearUploader, construirUrlPublica } = require('../utils/uploadHelper');
 
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, 'uploads/'),
-    filename: (req, file, cb) => {
-        cb(null, `${Date.now()}-${file.fieldname}${path.extname(file.originalname)}`);
-    }
-});
+
+const upload = crearUploader((file) =>
+    file.fieldname === 'fotos_hogar' ? 'hogar' : 'kyc'
+);
+
 
 const fileFilter = (req, file, cb) => {
     const tiposPermitidos = /jpeg|jpg|png|webp|pdf/;
@@ -24,11 +24,6 @@ const fileFilter = (req, file, cb) => {
     cb(new Error('Formato no válido. Solo se permiten imágenes (JPG, PNG, WEBP) o PDF.'));
 };
 
-const upload = multer({
-    storage,
-    limits: { fileSize: 15 * 1024 * 1024 }, // Máximo 5MB por archivo
-    fileFilter
-});
 
 const subirDocumentosKYC = upload.fields([
     { name: 'carnet', maxCount: 1 },
@@ -221,7 +216,7 @@ router.post('/:id/fotos-hogar', subirFotosHogar, async (req, res) => {
             return res.status(400).json({ error: "Debes adjuntar al menos una foto del hogar." });
         }
 
-        const urlsFotos = req.files.map(file => `/uploads/${file.filename}`);
+        const urlsFotos = req.files.map(file => construirUrlPublica('hogar', file.filename));
 
         const resultado = await db.query(
             `UPDATE Postulaciones 
@@ -257,9 +252,9 @@ router.post('/:id/documentos', subirDocumentosKYC, async (req, res) => {
         const adoptante_id = req.usuario.id;
         const baseUrl = process.env.BACKEND_URL || 'http://localhost:3000';
 
-        const urlCedula = req.files?.['carnet'] ? `${baseUrl}/uploads/${req.files['carnet'][0].filename}` : null;
-        const urlSueldo = req.files?.['sueldo'] ? `${baseUrl}/uploads/${req.files['sueldo'][0].filename}` : null;
-        const urlDomicilio = req.files?.['domicilio'] ? `${baseUrl}/uploads/${req.files['domicilio'][0].filename}` : null;
+        const urlCedula = req.files?.['carnet'] ? `${baseUrl}${construirUrlPublica('kyc', req.files['carnet'][0].filename)}` : null;
+        const urlSueldo = req.files?.['sueldo'] ? `${baseUrl}${construirUrlPublica('kyc', req.files['sueldo'][0].filename)}` : null;
+        const urlDomicilio = req.files?.['domicilio'] ? `${baseUrl}${construirUrlPublica('kyc', req.files['domicilio'][0].filename)}` : null;
 
         if (!urlCedula && !urlSueldo && !urlDomicilio) {
             return res.status(400).json({ error: "Debes adjuntar al menos un documento válido." });
@@ -382,7 +377,6 @@ router.put('/:id', async (req, res) => {
             return res.status(400).json({ error: "Debes indicar un estado o campo de evaluación a actualizar" });
         }
 
-        // Asegura que la columna motivo_rechazo exista en PostgreSQL antes de actualizar
         if (notaRechazo) {
             await db.query('ALTER TABLE Postulaciones ADD COLUMN IF NOT EXISTS motivo_rechazo TEXT').catch(() => {});
         }

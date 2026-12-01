@@ -1856,6 +1856,12 @@ export default function FichaSolicitud() {
             const totalDocsCierre = [tieneCedula, tieneIngresos, tieneComprobanteDomicilio].filter(Boolean).length;
             const esAdoptado = solicitud.estado === 'Adoptado' || solicitud.estado === 'Aprobada';
 
+            const serverBase = apiBase.replace(/\/api$/, '');
+            const rutaPdf = contrato?.pdf_url || contrato?.pdfUrl;
+            const urlContratoPdf = rutaPdf
+              ? `${serverBase}${rutaPdf.startsWith('/') ? '' : '/'}${rutaPdf}`
+              : null;
+
             return (
               <div className="animate-fadeIn space-y-6 md:space-y-8">
                 <div
@@ -1912,6 +1918,17 @@ export default function FichaSolicitud() {
                     </p>
 
                     <div className="flex flex-wrap justify-center gap-3 mt-5">
+                      {urlContratoPdf ? (
+                      <a
+                        href={urlContratoPdf}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-5 py-2.5 rounded-xl text-white font-extrabold text-xs hover:opacity-90 transition flex items-center gap-1.5 shadow-sm cursor-pointer"
+                        style={{ backgroundColor: tema.principal }}
+                      >
+                        <Download className="w-3.5 h-3.5" /> Ver / Descargar Contrato PDF
+                      </a>
+                    ) : (
                       <button
                         type="button"
                         onClick={() => navigate(`/solicitudes/${solicitud.id}/contrato`)}
@@ -1920,6 +1937,7 @@ export default function FichaSolicitud() {
                       >
                         <Download className="w-3.5 h-3.5" /> Ver / Descargar Contrato PDF
                       </button>
+                    )}
                       <button
                         type="button"
                         onClick={() => setTabActiva('documentos')}

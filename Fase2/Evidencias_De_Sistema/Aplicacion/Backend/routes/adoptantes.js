@@ -8,13 +8,11 @@ const path = require('path');
 require('dotenv').config();
 const verificarToken = require('../middlewares/verificarToken');
 const { validarYFormatearRut } = require('../utils/validarRut');
+const { crearUploader, construirUrlPublica } = require('../utils/uploadHelper');
 
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, 'uploads/'),
-    filename: (req, file, cb) => {
-        cb(null, `${Date.now()}-perfil${path.extname(file.originalname)}`);
-    }
-});
+const upload = crearUploader('perfiles', /jpeg|jpg|png|webp/);
+
+
 
 const fileFilter = (req, file, cb) => {
     const tiposPermitidos = /jpeg|jpg|png|webp/;
@@ -24,11 +22,7 @@ const fileFilter = (req, file, cb) => {
     cb(new Error('Solo se permiten imágenes JPG, PNG o WEBP.'));
 };
 
-const upload = multer({
-    storage,
-    limits: { fileSize: 5 * 1024 * 1024 },
-    fileFilter
-});
+
 
 const subirFotoPerfil = upload.fields([
     { name: 'foto_perfil', maxCount: 1 },
@@ -209,7 +203,7 @@ router.put('/:id', verificarToken, subirFotoPerfil, async (req, res) => {
         }
 
         const archivo = req.files?.['foto_perfil']?.[0] || req.files?.['foto']?.[0];
-        const nuevaFotoUrl = archivo ? `/uploads/${archivo.filename}` : null;
+        const nuevaFotoUrl = archivo ? construirUrlPublica('perfiles', archivo.filename) : null;
 
         const resultado = await db.query(
             `UPDATE Adoptantes 
