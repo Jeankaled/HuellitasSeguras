@@ -67,6 +67,24 @@ app.use('/postulaciones', verificarToken, rutasPostulaciones);
 app.use('/reportes-adoptantes',   verificarToken, rutasReportes);
 app.use('/horarios', verificarToken, rutasHorarios);
 
+// Manejo global de errores (incluye MulterError)
+app.use((err, req, res, next) => {
+    if (err && err.name === 'MulterError') {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+            return res.status(400).json({
+                error: 'Uno de los archivos supera el peso máximo permitido (15 MB). Comprímelo o elige otro archivo.'
+            });
+        }
+        return res.status(400).json({ error: `Error al subir archivo: ${err.message}` });
+    }
+
+    if (err) {
+        console.error(err);
+        return res.status(500).json({ error: err.message || 'Error interno del servidor' });
+    }
+
+    next();
+});
 
 app.listen(PORT, () => {
     console.log(` Servidor ejecutándose en http://localhost:${PORT}`);

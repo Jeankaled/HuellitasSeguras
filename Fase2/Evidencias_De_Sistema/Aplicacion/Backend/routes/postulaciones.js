@@ -26,7 +26,7 @@ const fileFilter = (req, file, cb) => {
 
 const upload = multer({
     storage,
-    limits: { fileSize: 5 * 1024 * 1024 }, // Máximo 5MB por archivo
+    limits: { fileSize: 15 * 1024 * 1024 }, // Máximo 5MB por archivo
     fileFilter
 });
 
@@ -365,17 +365,26 @@ router.put('/:id', async (req, res) => {
             detalle_historial,
             entrevista_realizada,
             visita_realizada,
-            aprobacion_comite
+            aprobacion_comite,
+            motivo_rechazo,
+            motivo
         } = req.body;
         const refugio_id = req.usuario.refugio_id;
+        const notaRechazo = String(motivo_rechazo || motivo || '').trim();
 
         if (
             !estado_postulacion &&
             typeof entrevista_realizada !== 'boolean' &&
             typeof visita_realizada !== 'boolean' &&
-            typeof aprobacion_comite !== 'boolean'
+            typeof aprobacion_comite !== 'boolean' &&
+            !notaRechazo
         ) {
             return res.status(400).json({ error: "Debes indicar un estado o campo de evaluación a actualizar" });
+        }
+
+        // Asegura que la columna motivo_rechazo exista en PostgreSQL antes de actualizar
+        if (notaRechazo) {
+            await db.query('ALTER TABLE Postulaciones ADD COLUMN IF NOT EXISTS motivo_rechazo TEXT').catch(() => {});
         }
 
         const postulacionActualizada = await db.query(
@@ -383,14 +392,16 @@ router.put('/:id', async (req, res) => {
              SET estado_postulacion = COALESCE($1, estado_postulacion),
                  entrevista_realizada = COALESCE($2, entrevista_realizada),
                  visita_realizada = COALESCE($3, visita_realizada),
-                 aprobacion_comite = COALESCE($4, aprobacion_comite)
-             WHERE id = $5 AND refugio_id = $6 
+                 aprobacion_comite = COALESCE($4, aprobacion_comite),
+                 motivo_rechazo = COALESCE($5, motivo_rechazo)
+             WHERE id = $6 AND refugio_id = $7 
              RETURNING *`,
             [
                 estado_postulacion ?? null,
                 typeof entrevista_realizada === 'boolean' ? entrevista_realizada : null,
                 typeof visita_realizada === 'boolean' ? visita_realizada : null,
                 typeof aprobacion_comite === 'boolean' ? aprobacion_comite : null,
+                notaRechazo || null,
                 id,
                 refugio_id
             ]
@@ -412,13 +423,15 @@ router.put('/:id', async (req, res) => {
         }
 
         if (estado_postulacion) {
+            const detalleFinal =
+                detalle_historial ||
+                (estado_postulacion === 'Rechazada' && notaRechazo
+                    ? `Solicitud rechazada. Motivo: ${notaRechazo}`
+                    : `La fundación actualizó el estado de la postulación a "${estado_postulacion}".`);
+
             await db.query(
                 'INSERT INTO Historial_Postulaciones (postulacion_id, accion, detalle) VALUES ($1, $2, $3)',
-                [
-                    id,
-                    `Cambio a: ${estado_postulacion}`,
-                    detalle_historial || `La fundación actualizó el estado de la postulación a "${estado_postulacion}".`
-                ]
+                [id, `Cambio a: ${estado_postulacion}`, detalleFinal]
             );
         }
 
@@ -452,7 +465,8 @@ router.put('/:id', async (req, res) => {
                         nombreMascota,
                         nombreRefugio: nombre_organizacion,
                         colorPrincipal: color_principal,
-                        frontendUrl
+                        frontendUrl,
+                        motivoRechazo: notaRechazo || postulacion.motivo_rechazo
                     });
 
                     await transporter.sendMail({

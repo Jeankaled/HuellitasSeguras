@@ -41,6 +41,17 @@ const obtenerIdAdoptante = (token, usuarioGuardado) => {
   }
 };
 
+// Normaliza 'perro'/'Perros' -> 'Perros', 'gato'/'Gatos' -> 'Gatos', resto -> 'Ambos'
+const normalizarPreferencia = (valor) => {
+  const limpio = String(valor || '').trim().toLowerCase();
+  if (limpio.startsWith('perro')) return 'Perros';
+  if (limpio.startsWith('gato')) return 'Gatos';
+  return 'Ambos';
+};
+
+// Ajusta esta ruta si tu inicio del adoptante en App.jsx usa otro path (ej: '/adoptante')
+const RUTA_INICIO_ADOPTANTE = '/inicio-adoptante';
+
 export default function PerfilAdoptante() {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
@@ -78,21 +89,22 @@ export default function PerfilAdoptante() {
       const usuarioGuardado = JSON.parse(localStorage.getItem('usuario') || '{}');
       const adoptanteId = obtenerIdAdoptante(token, usuarioGuardado);
 
+      const prefInicial = normalizarPreferencia(
+        localStorage.getItem('preferencia_mascota') || usuarioGuardado.preferencia_mascota
+      );
+
       const inicial = {
         nombre_completo: usuarioGuardado.nombre_completo || usuarioGuardado.nombre || '',
         email: usuarioGuardado.email || '',
         telefono: usuarioGuardado.telefono || '',
-        preferencia_mascota:
-          localStorage.getItem('preferencia_mascota') ||
-          usuarioGuardado.preferencia_mascota ||
-          'Ambos',
+        preferencia_mascota: prefInicial,
         foto_perfil: usuarioGuardado.foto_perfil || ''
       };
 
       setPerfilConfirmado(inicial);
       setNombreCompleto(inicial.nombre_completo);
       setTelefono(inicial.telefono);
-      setPreferencia(inicial.preferencia_mascota);
+      setPreferencia(prefInicial);
       setVistaPreviaFoto(resolverUrlFoto(inicial.foto_perfil, apiBase));
       setErrorImagen(false);
 
@@ -119,21 +131,22 @@ export default function PerfilAdoptante() {
           const data = await res.json();
           const perfil = data.datos || data;
 
+          const prefReal = normalizarPreferencia(
+            localStorage.getItem('preferencia_mascota') || perfil.preferencia_mascota
+          );
+
           const datosReales = {
             nombre_completo: perfil.nombre_completo || perfil.nombre || '',
             email: perfil.email || usuarioGuardado.email || '',
             telefono: perfil.telefono || '',
-            preferencia_mascota:
-              localStorage.getItem('preferencia_mascota') ||
-              perfil.preferencia_mascota ||
-              'Ambos',
+            preferencia_mascota: prefReal,
             foto_perfil: perfil.foto_perfil || ''
           };
 
           setPerfilConfirmado(datosReales);
           setNombreCompleto(datosReales.nombre_completo);
           setTelefono(datosReales.telefono);
-          setPreferencia(datosReales.preferencia_mascota);
+          setPreferencia(prefReal);
           setVistaPreviaFoto(resolverUrlFoto(datosReales.foto_perfil, apiBase));
           setErrorImagen(false);
 
@@ -146,7 +159,7 @@ export default function PerfilAdoptante() {
             telefono: perfil.telefono,
             direccion: perfil.direccion,
             foto_perfil: perfil.foto_perfil,
-            preferencia_mascota: datosReales.preferencia_mascota
+            preferencia_mascota: prefReal
           }));
         }
       } catch (err) {
@@ -162,7 +175,7 @@ export default function PerfilAdoptante() {
   const activarEdicion = () => {
     setNombreCompleto(perfilConfirmado.nombre_completo);
     setTelefono(perfilConfirmado.telefono);
-    setPreferencia(perfilConfirmado.preferencia_mascota || 'Ambos');
+    setPreferencia(normalizarPreferencia(perfilConfirmado.preferencia_mascota));
     setVistaPreviaFoto(resolverUrlFoto(perfilConfirmado.foto_perfil, apiBase));
     setArchivoFoto(null);
     setErrorImagen(false);
@@ -172,7 +185,7 @@ export default function PerfilAdoptante() {
   const cancelarEdicion = () => {
     setNombreCompleto(perfilConfirmado.nombre_completo);
     setTelefono(perfilConfirmado.telefono);
-    setPreferencia(perfilConfirmado.preferencia_mascota || 'Ambos');
+    setPreferencia(normalizarPreferencia(perfilConfirmado.preferencia_mascota));
     setVistaPreviaFoto(resolverUrlFoto(perfilConfirmado.foto_perfil, apiBase));
     setArchivoFoto(null);
     setErrorImagen(false);
@@ -236,7 +249,7 @@ export default function PerfilAdoptante() {
       }
 
       const actualizado = data.datos || data;
-      const preferenciaFinal = preferencia || actualizado.preferencia_mascota || 'Ambos';
+      const preferenciaFinal = normalizarPreferencia(preferencia || actualizado.preferencia_mascota);
       const fotoFinal =
         actualizado.foto_perfil ||
         (archivoFoto ? vistaPreviaFoto : perfilConfirmado.foto_perfil) ||
@@ -297,6 +310,7 @@ export default function PerfilAdoptante() {
     : '';
   const nombreMostrar = perfilConfirmado.nombre_completo || 'Adoptante Huellita';
   const inicialNombre = nombreMostrar.trim().charAt(0).toUpperCase() || 'A';
+  const preferenciaNormalizada = normalizarPreferencia(perfilConfirmado.preferencia_mascota);
 
   return (
     <div className="min-h-screen bg-sky-100 py-6 px-4 sm:px-8 lg:px-12 flex items-center justify-center font-sans text-slate-700">
@@ -313,7 +327,7 @@ export default function PerfilAdoptante() {
                 if (modoEdicion) {
                   cancelarEdicion();
                 } else {
-                  navigate(-1);
+                  navigate(RUTA_INICIO_ADOPTANTE, { replace: true });
                 }
               }}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-white hover:bg-sky-50 text-slate-700 hover:text-sky-600 border-2 border-sky-200 text-sm font-extrabold shadow-sm transition cursor-pointer"
@@ -371,7 +385,7 @@ export default function PerfilAdoptante() {
                       Adoptante Verificado
                     </span>
                     <span className="px-4 py-1.5 rounded-full bg-sky-100 text-sky-800 border-2 border-sky-200 text-xs sm:text-sm font-extrabold capitalize">
-                      Preferencia: {perfilConfirmado.preferencia_mascota || 'Ambos'}
+                      Preferencia: {preferenciaNormalizada}
                     </span>
                   </div>
                 </div>
@@ -488,9 +502,9 @@ export default function PerfilAdoptante() {
                   {/* Tarjeta 3: Preferencia de mascota (Celeste pastel sólido) */}
                   <div className="p-7 rounded-3xl bg-sky-100 border-2 border-sky-200 flex items-center gap-5">
                     <div className="w-16 h-16 rounded-2xl bg-white text-pink-500 border-2 border-sky-200 flex items-center justify-center shrink-0">
-                      {perfilConfirmado.preferencia_mascota === 'Perros' ? (
+                      {preferenciaNormalizada === 'Perros' ? (
                         <Dog className="w-8 h-8 text-sky-500" />
-                      ) : perfilConfirmado.preferencia_mascota === 'Gatos' ? (
+                      ) : preferenciaNormalizada === 'Gatos' ? (
                         <Cat className="w-8 h-8 text-pink-500" />
                       ) : (
                         <Heart className="w-8 h-8 text-pink-500 fill-pink-500" />
@@ -501,7 +515,7 @@ export default function PerfilAdoptante() {
                         Buscando adoptar
                       </p>
                       <p className="text-lg sm:text-xl font-black text-slate-800 truncate mt-1 capitalize">
-                        {perfilConfirmado.preferencia_mascota || 'Ambos'}
+                        {preferenciaNormalizada}
                       </p>
                     </div>
                   </div>

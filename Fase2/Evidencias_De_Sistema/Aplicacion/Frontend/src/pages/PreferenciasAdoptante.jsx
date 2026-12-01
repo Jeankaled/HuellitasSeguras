@@ -56,12 +56,18 @@ export default function PreferenciasAdoptante() {
         });
       }
 
-      // Guardar preferencia localmente y redirigir al perfil del adoptante
       localStorage.setItem('preferencia_mascota', interes);
-      navigate('/perfil-adoptante'); // 🎯 Redirige a la cuenta/perfil
+      const usuarioGuardado = JSON.parse(localStorage.getItem('usuario') || '{}');
+      localStorage.setItem(
+        'usuario',
+        JSON.stringify({ ...usuarioGuardado, preferencia_mascota: interes })
+      );
+
+      // replace: true elimina Preferencias del historial para no volver atrás a esta pantalla
+      navigate('/perfil-adoptante', { replace: true });
     } catch (err) {
       console.error('Error al guardar preferencia:', err);
-      navigate('/perfil-adoptante');
+      navigate('/perfil-adoptante', { replace: true });
     } finally {
       setCargando(false);
     }
@@ -97,7 +103,6 @@ export default function PreferenciasAdoptante() {
                   estaSeleccionado ? item.borderSelected : 'border-slate-100 hover:shadow-md'
                 }`}
               >
-                {/* Indicador de selección */}
                 {estaSeleccionado && (
                   <span className="absolute top-3 right-3 bg-white p-1 rounded-full shadow-sm">
                     <Heart className="w-4 h-4 text-pink-500 fill-pink-500" />
@@ -135,8 +140,9 @@ export default function PreferenciasAdoptante() {
           </button>
 
           <button
-            onClick={() => navigate('/perfil-adoptante')}
-            className="text-xs font-semibold text-slate-400 hover:text-slate-600 transition pt-2"
+            type="button"
+            onClick={() => navigate('/perfil-adoptante', { replace: true })}
+            className="text-xs font-semibold text-slate-400 hover:text-slate-600 transition pt-2 cursor-pointer"
           >
             Omitir por ahora
           </button>

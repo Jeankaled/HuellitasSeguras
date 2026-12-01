@@ -17,6 +17,7 @@ import FormularioAdopcion from './pages/FormularioAdopcion';
 import SeguimientoPostulacion from './pages/SeguimientoPostulacion';
 import RecuperarPassword from './pages/RecuperarPassword';
 import ResetPassword from './pages/ResetPassword';
+import ContratoAdopcionCard from "./pages/ContratoAdopcionCard";
 
 // Función auxiliar para determinar la ruta por defecto según el rol del usuario
 const obtenerRutaPorRol = () => {
@@ -126,6 +127,9 @@ function App() {
           element={<Navigate to={token ? rutaPorDefecto : "/"} replace />} 
         />
         <Route path="/recuperar-password" element={<RecuperarPassword />} />
+
+        <Route path="/solicitudes/:id/contrato" element={<ContratoAdopcionCard />} />
+
       </Routes>
       
     </Router>
