@@ -1,37 +1,176 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, MapPin, Phone, Mail, ArrowRight, Search, User, LogOut, Sparkles, HeartHandshake } from 'lucide-react';
+import {
+  Building2,
+  MapPin,
+  Phone,
+  Mail,
+  ArrowRight,
+  Search,
+  User,
+  LogOut,
+  Sparkles,
+  HeartHandshake,
+  Dog,
+  Cat,
+  Heart
+} from 'lucide-react';
 
 export default function DirectorioFundaciones() {
   const navigate = useNavigate();
   const [fundaciones, setFundaciones] = useState([]);
+  const [animalesPorRefugio, setAnimalesPorRefugio] = useState({});
   const [postulaciones, setPostulaciones] = useState([]);
   const [busqueda, setBusqueda] = useState('');
   const [cargando, setCargando] = useState(true);
+
+  // Estados y referencia para el menú desplegable del usuario
+  const [menuPerfilAbierto, setMenuPerfilAbierto] = useState(false);
+  const [errorFotoUsuario, setErrorFotoUsuario] = useState(false);
+  const menuPerfilRef = useRef(null);
+
+  const [usuario, setUsuario] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('usuario') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  // Preferencia activa del adoptante ('Perros', 'Gatos' o 'Ambos')
+  const [preferenciaActiva, setPreferenciaActiva] = useState(() => {
+    try {
+      const u = JSON.parse(localStorage.getItem('usuario') || '{}');
+      return u.preferencia_mascota || 'Ambos';
+    } catch {
+      return 'Ambos';
+    }
+  });
+
+  const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:3000').replace(/\/+$/, '');
+
+  const formatearUrlImagen = (ruta) => {
+    if (!ruta || typeof ruta !== 'string') return '';
+    if (ruta.startsWith('http://') || ruta.startsWith('https://')) return ruta;
+    const limpia = ruta.replace(/\\/g, '/').replace(/^\/+/, '');
+    return limpia.startsWith('uploads/') ? `${apiBase}/${limpia}` : `${apiBase}/uploads/${limpia}`;
+  };
+
+  const rawFotoUsuario =
+    usuario.foto_perfil ||
+    usuario.foto_adoptante ||
+    usuario.foto ||
+    usuario.avatar ||
+    usuario.imagen ||
+    '';
+
+  const fotoUsuarioUrl = !errorFotoUsuario ? formatearUrlImagen(rawFotoUsuario) : '';
+  const nombreUsuario = usuario.nombre_completo || usuario.nombre || 'Adoptante';
+  const inicialUsuario = nombreUsuario.trim().charAt(0).toUpperCase() || 'A';
+
+  // Cerrar el menú al hacer clic fuera
+  useEffect(() => {
+    const handleClickFuera = (event) => {
+      if (menuPerfilRef.current && !menuPerfilRef.current.contains(event.target)) {
+        setMenuPerfilAbierto(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickFuera);
+    return () => document.removeEventListener('mousedown', handleClickFuera);
+  }, []);
 
   useEffect(() => {
     const cargarDatos = async () => {
       try {
         const token = localStorage.getItem('token');
-        const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+        const headersAuth = {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        };
 
-        // 1. Cargar Fundaciones
-        const resFundaciones = await fetch(`${apiBase}/refugios`);
+        // 1. Cargar todas las fundaciones
+        const resFundaciones = await fetch(`${apiBase}/refugios`, { headers: headersAuth });
+        let listaFundaciones = [];
+
         if (resFundaciones.ok) {
           const data = await resFundaciones.json();
-          const lista = Array.isArray(data) ? data : (data.datos || data.refugios || data.data || []);
-          setFundaciones(lista);
+          listaFundaciones = Array.isArray(data)
+            ? data
+            : (data.datos || data.refugios || data.data || []);
+          setFundaciones(listaFundaciones);
         }
 
-        // 2. Cargar Mis Postulaciones (si el adoptante inició sesión)
+        // 2. Consultar el catálogo de animales de cada fundación (/animales/catalogo/:refugioId)
+        if (listaFundaciones.length > 0) {
+          const catalogos = await Promise.all(
+            listaFundaciones.map(async (f) => {
+              const idRefugio = f.id || f._id;
+              try {
+                const resCat = await fetch(`${apiBase}/animales/catalogo/${idRefugio}`, {
+                  headers: headersAuth
+                });
+                if (resCat.ok) {
+                  const dataCat = await resCat.json();
+                  return [String(idRefugio), dataCat.animales || []];
+                }
+              } catch (err) {
+                console.error(`Error cargando catálogo de fundación ${idRefugio}:`, err);
+              }
+              return [String(idRefugio), []];
+            })
+          );
+
+          setAnimalesPorRefugio(Object.fromEntries(catalogos));
+        }
+
+        // 3. Sincronizar perfil actualizado del adoptante y sus postulaciones
         if (token) {
-          const resPostulaciones = await fetch(`${apiBase}/postulaciones`, {
-            headers: { 'Authorization': `Bearer ${token}` }
-          });
-          if (resPostulaciones.ok) {
+          const usuarioGuardado = JSON.parse(localStorage.getItem('usuario') || '{}');
+          let adoptanteId = usuarioGuardado?.id;
+
+          if (!adoptanteId) {
+            try {
+              adoptanteId = JSON.parse(atob(token.split('.')[1]))?.id;
+            } catch {
+              adoptanteId = null;
+            }
+          }
+
+          const promesasUsuario = [
+            fetch(`${apiBase}/postulaciones`, { headers: headersAuth })
+          ];
+
+          if (adoptanteId) {
+            promesasUsuario.push(
+              fetch(`${apiBase}/adoptantes/${adoptanteId}`, { headers: headersAuth })
+            );
+          }
+
+          const [resPostulaciones, resPerfil] = await Promise.all(promesasUsuario);
+
+          if (resPostulaciones?.ok) {
             const dataPost = await resPostulaciones.json();
             const listaPost = Array.isArray(dataPost) ? dataPost : (dataPost.datos || []);
             setPostulaciones(listaPost);
+          }
+
+          if (resPerfil?.ok) {
+            const dataPerfil = await resPerfil.json();
+            const perfilReal = dataPerfil.datos || dataPerfil;
+            const prefReal =
+              perfilReal.preferencia_mascota ||
+              usuarioGuardado.preferencia_mascota ||
+              'Ambos';
+
+            setPreferenciaActiva(prefReal);
+            const usuarioActualizado = {
+              ...usuarioGuardado,
+              ...perfilReal,
+              preferencia_mascota: prefReal
+            };
+            setUsuario(usuarioActualizado);
+            localStorage.setItem('usuario', JSON.stringify(usuarioActualizado));
           }
         }
       } catch (error) {
@@ -42,7 +181,7 @@ export default function DirectorioFundaciones() {
     };
 
     cargarDatos();
-  }, []);
+  }, [apiBase]);
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -51,10 +190,39 @@ export default function DirectorioFundaciones() {
     window.location.href = '/login';
   };
 
-  const fundacionesFiltradas = Array.isArray(fundaciones) ? fundaciones.filter((f) =>
-    f.nombre_organizacion?.toLowerCase().includes(busqueda.toLowerCase()) ||
-    f.direccion?.toLowerCase().includes(busqueda.toLowerCase())
-  ) : [];
+  // Verifica si una fundación tiene mascotas disponibles según la preferencia ('Perros', 'Gatos' o 'Ambos')
+  const fundacionCumplePreferencia = (fundacion) => {
+    const pref = String(preferenciaActiva || 'Ambos').toLowerCase().trim();
+    if (pref === 'ambos') return true;
+
+    const idRefugio = String(fundacion.id || fundacion._id);
+    const mascotasRefugio = animalesPorRefugio[idRefugio] || [];
+
+    return mascotasRefugio.some((animal) => {
+      const estado = String(animal.estado || 'Disponible').toLowerCase().trim();
+      const estaDisponible = estado !== 'adoptado' && estado !== 'adoptada';
+      if (!estaDisponible) return false;
+
+      const especie = String(animal.especie || '').toLowerCase().trim();
+      if (pref.startsWith('perr')) {
+        return especie === 'perro' || especie.startsWith('perr');
+      }
+      if (pref.startsWith('gat')) {
+        return especie === 'gato' || especie.startsWith('gat');
+      }
+      return true;
+    });
+  };
+
+  const fundacionesFiltradas = Array.isArray(fundaciones)
+    ? fundaciones.filter((f) => {
+        const coincideTexto =
+          f.nombre_organizacion?.toLowerCase().includes(busqueda.toLowerCase()) ||
+          f.direccion?.toLowerCase().includes(busqueda.toLowerCase());
+
+        return coincideTexto && fundacionCumplePreferencia(f);
+      })
+    : [];
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-pink-50 via-sky-50 to-purple-50 font-sans text-slate-700 relative overflow-hidden">
@@ -64,7 +232,7 @@ export default function DirectorioFundaciones() {
       <div className="absolute top-1/3 right-12 text-6xl opacity-15 pointer-events-none hidden md:block">✨</div>
       <div className="absolute bottom-20 left-20 text-5xl opacity-15 pointer-events-none hidden md:block">🦴</div>
 
-      {/* Barra de Navegación del Adoptante - Ajustada para Móvil */}
+      {/* Barra de Navegación del Adoptante */}
       <header className="bg-white/85 backdrop-blur-md border-b border-pink-100 sticky top-0 z-30 px-4 md:px-6 py-3 md:py-4 shadow-sm">
         <div className="max-w-6xl mx-auto flex justify-between items-center gap-2 md:gap-4">
           
@@ -80,8 +248,8 @@ export default function DirectorioFundaciones() {
             </h1>
           </div>
 
-          <div className="flex items-center gap-2 md:gap-3">
-            {/* Botón Mis Postulaciones (Ícono en móvil, texto en PC) */}
+          <div className="flex items-center gap-2.5 md:gap-3.5">
+            {/* Botón Mis Postulaciones */}
             <button
               onClick={() => {
                 if (postulaciones.length > 0) {
@@ -90,10 +258,10 @@ export default function DirectorioFundaciones() {
                   alert("Aún no has enviado ninguna postulación.");
                 }
               }}
-              className="flex items-center gap-1.5 md:gap-2 p-2 md:px-4 md:py-2.5 rounded-xl md:rounded-2xl bg-purple-100 text-purple-700 font-bold text-xs hover:bg-purple-200 transition shadow-sm active:scale-95 relative"
+              className="flex items-center gap-1.5 md:gap-2 p-2 md:px-4 md:py-2.5 rounded-xl md:rounded-2xl bg-purple-100 text-purple-700 font-bold text-xs hover:bg-purple-200 transition shadow-sm active:scale-95 relative cursor-pointer"
               title="Mis Postulaciones"
             >
-              <HeartHandshake className="w-4 h-4 md:w-4 md:h-4" />
+              <HeartHandshake className="w-4 h-4" />
               <span className="hidden md:inline">Mis Postulaciones</span>
               {postulaciones.length > 0 && (
                 <span className="absolute -top-1 -right-1 md:relative md:top-auto md:right-auto bg-purple-600 text-white text-[9px] md:text-[10px] font-extrabold px-1.5 py-0.5 rounded-full">
@@ -102,25 +270,68 @@ export default function DirectorioFundaciones() {
               )}
             </button>
 
-            {/* Botón Mi Perfil (Ícono en móvil, texto en PC) */}
-            <button
-              onClick={() => navigate('/perfil-adoptante')}
-              className="flex items-center gap-1.5 md:gap-2 p-2 md:px-4 md:py-2.5 rounded-xl md:rounded-2xl bg-pink-100 text-pink-600 font-bold text-xs hover:bg-pink-200 transition shadow-sm active:scale-95"
-              title="Mi Perfil"
-            >
-              <User className="w-4 h-4 md:w-4 md:h-4" />
-              <span className="hidden md:inline">Mi Perfil</span>
-            </button>
+            {/* Avatar Circular del Usuario + Menú Desplegable */}
+            <div className="relative" ref={menuPerfilRef}>
+              <button
+                type="button"
+                onClick={() => setMenuPerfilAbierto((prev) => !prev)}
+                className="w-9 h-9 md:w-11 md:h-11 rounded-full overflow-hidden border-2 border-pink-300 bg-gradient-to-br from-pink-400 to-purple-500 text-white font-extrabold text-sm md:text-base flex items-center justify-center shadow-sm hover:scale-105 hover:ring-4 hover:ring-pink-100 transition-all cursor-pointer shrink-0"
+                title={nombreUsuario}
+                aria-label="Menú de usuario"
+              >
+                {fotoUsuarioUrl ? (
+                  <img
+                    src={fotoUsuarioUrl}
+                    alt={nombreUsuario}
+                    onError={() => setErrorFotoUsuario(true)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span>{inicialUsuario}</span>
+                )}
+              </button>
 
-            {/* Botón Cerrar Sesión (Ícono en móvil, texto en PC) */}
-            <button
-              onClick={handleLogout}
-              className="flex items-center gap-1.5 md:gap-2 p-2 md:px-4 md:py-2.5 rounded-xl md:rounded-2xl bg-white border border-slate-200 text-slate-600 font-bold text-xs hover:bg-slate-50 transition shadow-sm active:scale-95"
-              title="Cerrar Sesión"
-            >
-              <LogOut className="w-4 h-4 md:w-4 md:h-4" />
-              <span className="hidden md:inline">Cerrar Sesión</span>
-            </button>
+              {menuPerfilAbierto && (
+                <div className="absolute right-0 mt-2.5 w-52 bg-white/95 backdrop-blur-md rounded-2xl shadow-xl border-2 border-pink-100 py-2 z-50">
+                  <div className="px-4 py-2.5 border-b border-pink-50">
+                    <p className="text-xs font-extrabold text-slate-800 truncate">
+                      {nombreUsuario}
+                    </p>
+                    {usuario.email && (
+                      <p className="text-[11px] text-slate-400 truncate">
+                        {usuario.email}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="p-1.5 space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuPerfilAbierto(false);
+                        navigate('/perfil-adoptante');
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-pink-50 hover:text-pink-600 transition cursor-pointer"
+                    >
+                      <User className="w-4 h-4 text-pink-500 shrink-0" />
+                      <span>Mi Perfil</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuPerfilAbierto(false);
+                        handleLogout();
+                      }}
+                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                    >
+                      <LogOut className="w-4 h-4 shrink-0" />
+                      <span>Cerrar Sesión</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
@@ -141,7 +352,7 @@ export default function DirectorioFundaciones() {
             Explora las fundaciones registradas y descubre patitas esperando un hogar lleno de amor.
           </p>
 
-          {/* Buscador Súper Cute */}
+          {/* Buscador */}
           <div className="relative mt-6 md:mt-8 max-w-lg mx-auto">
             <Search className="w-4 h-4 md:w-5 md:h-5 absolute left-4 md:left-5 top-1/2 transform -translate-y-1/2 text-pink-400" />
             <input
@@ -151,6 +362,28 @@ export default function DirectorioFundaciones() {
               onChange={(e) => setBusqueda(e.target.value)}
               className="w-full pl-10 md:pl-14 pr-4 md:pr-6 py-3 md:py-4 rounded-2xl md:rounded-3xl border-2 border-pink-100 bg-white shadow-lg shadow-pink-100/50 outline-none focus:border-pink-400 focus:ring-4 focus:ring-pink-100 text-xs md:text-sm font-medium transition-all"
             />
+          </div>
+
+          {/* Indicador del filtro activo según el perfil */}
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-sky-100 border border-sky-200 text-sky-800 text-xs font-extrabold">
+              {preferenciaActiva.toLowerCase().startsWith('perr') ? (
+                <Dog className="w-3.5 h-3.5 text-sky-600" />
+              ) : preferenciaActiva.toLowerCase().startsWith('gat') ? (
+                <Cat className="w-3.5 h-3.5 text-pink-500" />
+              ) : (
+                <Heart className="w-3.5 h-3.5 text-pink-500 fill-pink-500" />
+              )}
+              <span>Mostrando fundaciones con: {preferenciaActiva}</span>
+            </span>
+
+            <button
+              type="button"
+              onClick={() => navigate('/perfil-adoptante')}
+              className="text-xs font-extrabold text-pink-600 hover:text-pink-700 underline underline-offset-2 cursor-pointer"
+            >
+              Cambiar preferencia
+            </button>
           </div>
         </div>
 
@@ -174,8 +407,23 @@ export default function DirectorioFundaciones() {
         ) : fundacionesFiltradas.length === 0 ? (
           <div className="text-center py-12 md:py-16 bg-white/80 backdrop-blur-sm rounded-[2rem] md:rounded-[2.5rem] border-2 border-pink-100 shadow-xl max-w-md mx-auto p-6 md:p-8">
             <div className="text-4xl md:text-5xl mb-3">😿</div>
-            <p className="font-bold text-slate-700 text-base md:text-lg">No se encontraron fundaciones</p>
-            <p className="text-xs text-slate-400 mt-1">Intenta buscando con otro término.</p>
+            <p className="font-bold text-slate-700 text-base md:text-lg">
+              No encontramos fundaciones con {preferenciaActiva.toLowerCase()}
+            </p>
+            <p className="text-xs text-slate-500 mt-1.5">
+              {busqueda
+                ? 'Prueba limpiando tu búsqueda o cambiando tu preferencia en tu perfil.'
+                : 'Actualmente no hay fundaciones con esa especie disponible.'}
+            </p>
+            {preferenciaActiva.toLowerCase() !== 'ambos' && (
+              <button
+                type="button"
+                onClick={() => navigate('/perfil-adoptante')}
+                className="mt-4 px-5 py-2.5 rounded-2xl bg-pink-400 hover:bg-pink-500 text-white text-xs font-extrabold transition cursor-pointer"
+              >
+                Actualizar preferencia en Mi Perfil
+              </button>
+            )}
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
@@ -194,16 +442,12 @@ export default function DirectorioFundaciones() {
                       style={{ backgroundColor: colorBase }}
                     >
                       <div className="absolute inset-0 bg-black/5"></div>
-                      <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl md:rounded-3xl bg-white p-2 md:p-2.5 shadow-lg border-2 md:border-4 border-white flex items-center justify-center absolute -bottom-6 md:-bottom-8 left-5 md:left-6 overflow-hidden group-hover:scale-105 transition-transform">
+                      <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl md:rounded-3xl bg-white shadow-lg border-2 md:border-4 border-white flex items-center justify-center absolute -bottom-6 md:-bottom-8 left-5 md:left-6 overflow-hidden group-hover:scale-105 transition-transform">
                         {fundacion.logo_url || fundacion.logo ? (
                           <img
-                            src={
-                              (fundacion.logo_url || fundacion.logo).startsWith('http')
-                                ? (fundacion.logo_url || fundacion.logo)
-                                : `${import.meta.env.VITE_API_URL || 'http://localhost:3000'}${(fundacion.logo_url || fundacion.logo)}`
-                            }
+                            src={formatearUrlImagen(fundacion.logo_url || fundacion.logo)}
                             alt={fundacion.nombre_organizacion}
-                            className="w-full h-full object-contain"
+                            className="w-full h-full object-cover"
                           />
                         ) : (
                           <Building2 className="w-7 h-7 md:w-9 md:h-9" style={{ color: colorBase }} />
@@ -251,7 +495,7 @@ export default function DirectorioFundaciones() {
                   <div className="p-5 md:p-7 pt-0">
                     <button
                       onClick={() => navigate(`/catalogo-adoptante?fundacion=${fundacion.id || fundacion._id}`)}
-                      className="w-full py-3 md:py-3.5 px-4 md:px-5 rounded-xl md:rounded-2xl font-extrabold text-white text-[11px] md:text-sm flex items-center justify-center gap-2 shadow-md transition-all hover:opacity-95 active:scale-95 group-hover:shadow-lg"
+                      className="w-full py-3 md:py-3.5 px-4 md:px-5 rounded-xl md:rounded-2xl font-extrabold text-white text-[11px] md:text-sm flex items-center justify-center gap-2 shadow-md transition-all hover:opacity-95 active:scale-95 group-hover:shadow-lg cursor-pointer"
                       style={{ backgroundColor: colorBase }}
                     >
                       <span className="truncate">Ver Mascotas Disponibles</span>

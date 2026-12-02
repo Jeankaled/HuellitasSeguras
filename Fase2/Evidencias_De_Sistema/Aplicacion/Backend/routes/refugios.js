@@ -1,22 +1,12 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const multer = require('multer');
-const path = require('path');
 const bcrypt = require('bcrypt');
 const { validarYFormatearRut } = require('../utils/validarRut');
 const { validarEmailUnico } = require('../utils/validarEmail');
+const { crearUploader, construirUrlPublica } = require('../utils/uploadHelper');
 
-
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => cb(null, 'uploads/'),
-    filename: (req, file, cb) => {
-        cb(null, Date.now() + path.extname(file.originalname));
-    }
-});
-const upload = multer({ storage: storage });
-
-
+const upload = crearUploader('logos', /jpeg|jpg|png|webp/);
 
 router.get('/', async (req, res) => {
     try {
@@ -73,7 +63,7 @@ router.post('/', upload.single('logo'), async (req, res) => {
         }
         const emailLimpio = validacionEmail.emailLimpio;
 
-        const logo_url = req.file ? `/uploads/${req.file.filename}` : null;
+        const logo_url = req.file ? construirUrlPublica('logos', req.file.filename) : null;
 
         const nuevoRefugio = await db.query(
             `INSERT INTO Refugios (rut, nombre_organizacion, direccion, email_contacto, telefono, historia, logo_url, color_principal, color_secundario, estado_verificacion) 
@@ -121,7 +111,7 @@ router.put('/:id', upload.single('logo'), async (req, res) => {
             }
         }
 
-        const logo_url = req.file ? `/uploads/${req.file.filename}` : null;
+        const logo_url = req.file ? construirUrlPublica('logos', req.file.filename) : null;
 
         const refugioActualizado = await db.query(
             `UPDATE Refugios 

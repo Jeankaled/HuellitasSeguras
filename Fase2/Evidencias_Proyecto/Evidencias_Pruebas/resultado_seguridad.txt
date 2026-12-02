@@ -1,0 +1,54 @@
+﻿
+> backend@1.0.0 test:seguridad
+> jest test/seguridad --runInBand --forceExit --no-color
+
+  console.log
+    Ôùç injected env (10) from .env // tip: Ôîÿ enable debugging { debug: true }
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+  console.log
+    Ôùç injected env (0) from .env // tip: Ôùê encrypted .env [www.dotenvx.com]
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+  console.log
+    Ôùç injected env (0) from .env // tip: Ôîÿ suppress logs { quiet: true }
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+  console.log
+    Ôùç injected env (0) from .env // tip: Ôùê secrets for agents [www.dotenvx.com]
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+  console.log
+    Ôùç injected env (0) from .env // tip: Ôùê encrypted .env [www.dotenvx.com]
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+  console.log
+     Conexi├│n exitosa a PostgreSQL (Docker)
+
+      at log (db.js:15:25)
+
+node.exe : PASS test/seguridad/seguridad_multitenant.sec.test.js
+En línea: 1 Carácter: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (PASS test/segur...ant.sec.test.js:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  Pruebas de Seguridad - OWASP & Aislamiento Multi-Tenant
+    ÔêÜ CP-SEG-01: Bloqueo de acceso no autenticado a rutas protegidas (HTTP 401/403) (18 ms)
+    ÔêÜ CP-SEG-02: Aislamiento estricto Multi-Tenant entre Refugio 1 y Refugio 2 (16 ms)
+    ÔêÜ CP-SEG-03: Neutralizaci├│n de Inyecci├│n SQL en el endpoint de autenticaci├│n (7 ms)
+    ÔêÜ CP-SEG-04: Las respuestas de /usuarios y /adoptantes nunca exponen password_hash (15 ms)
+    ÔêÜ CP-SEG-05: Rate Limiting bloquea fuerza bruta tras 10 intentos r├ípidos (HTTP 429) (185 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       5 passed, 5 total
+Snapshots:   0 total
+Time:        0.998 s, estimated 1 s
+Ran all test suites matching test/seguridad.
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?
