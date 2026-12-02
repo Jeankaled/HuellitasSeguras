@@ -5,6 +5,7 @@ import {
   CheckCircle, Clock, ShieldCheck, Plus, Trash2,
   RotateCcw, RefreshCw, AlertCircle
 } from 'lucide-react';
+import { enviarContrato } from '../services/contratosApi';
 
 const CLAUSULAS_BASE = [
   'Brindar alimentación adecuada, agua fresca, refugio seguro, higiene y trato digno durante toda la vida del animal.',
@@ -113,6 +114,11 @@ export default function ContratoAdopcionCard() {
         return null;
       }
     })();
+
+    const estado = String(objContrato?.estado_firma || '').toLowerCase();
+if (estado && estado !== 'borrador') {
+  setModoEdicion(false);
+}
 
     const clausulasGuardadas =
       parsearClausulas(objContrato?.clausulas_personalizadas) ||
@@ -242,6 +248,8 @@ export default function ContratoAdopcionCard() {
 
   const estadoFirma = String(contrato?.estado_firma || '').toLowerCase();
   const estaFirmado = estadoFirma === 'firmado';
+  const esBorrador = !contrato || estadoFirma === 'borrador';
+  const estaEnviado = Boolean(contrato) && !estaFirmado && !esBorrador;
   const esFundacion = usuario?.rol !== 'Adoptante';
 
   // Edición de cláusulas
@@ -314,26 +322,60 @@ export default function ContratoAdopcionCard() {
   };
 
   // Emitir y enviar al adoptante con los ajustes aplicados
-  const handleEmitirYEnviar = async () => {
-    const clausulasLimpias = clausulas.map((c) => c.trim()).filter(Boolean);
-    if (clausulasLimpias.length === 0) {
-      mostrarToast('El contrato debe incluir al menos una cláusula.', 'error');
-      return;
-    }
+  // Guardar últimos cambios y enviar recién ahora al adoptante con OTP
+const handleEmitirYEnviar = async () => {
+  const clausulasLimpias = clausulas.map((c) => c.trim()).filter(Boolean);
+  if (clausulasLimpias.length === 0) {
+    mostrarToast('El contrato debe incluir al menos una cláusula.', 'error');
+    return;
+  }
 
-    setEmitiendo(true);
-    try {
-      localStorage.setItem(
-        `contrato_custom_${id}`,
-        JSON.stringify({
-          clausulas: clausulasLimpias,
-          direccionAdoptante: direccionAdoptante.trim(),
-          observacionesContrato: observacionesContrato.trim()
-        })
-      );
+  const confirmar = window.confirm(
+    '¿Confirmas que deseas enviar este contrato al adoptante? Se le enviará el documento y el código OTP para firmar.'
+  );
+  if (!confirmar) return;
 
-      const token = localStorage.getItem('token');
-      const res = await fetch(`${apiBase}/contratos`, {
+  setEmitiendo(true);
+  try {
+    const payloadAjustes = {
+      clausulas_personalizadas: JSON.stringify(clausulasLimpias),
+      direccion_adoptante: direccionAdoptante.trim(),
+      observaciones_contrato: observacionesContrato.trim()
+    };
+
+    localStorage.setItem(
+      `contrato_custom_${id}`,
+      JSON.stringify({
+        clausulas: clausulasLimpias,
+        direccionAdoptante: direccionAdoptante.trim(),
+        observacionesContrato: observacionesContrato.trim()
+      })
+    );
+
+    const token = localStorage.getItem('token');
+    let contratoIdParaEnviar = contrato?.id || null;
+
+    if (contratoIdParaEnviar) {
+      // 1. Guarda los últimos cambios sobre el borrador existente
+      const resPut = await fetch(`${apiBase}/contratos/${contratoIdParaEnviar}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(payloadAjustes)
+      });
+
+      if (!resPut.ok) {
+        const errPut = await resPut.json().catch(() => ({}));
+        throw new Error(errPut.error || errPut.mensaje || 'No se pudieron guardar los cambios antes de enviar.');
+      }
+
+      // 2. Envía el borrador al adoptante (dispara correo + OTP)
+      await enviarContrato(contratoIdParaEnviar);
+    } else {
+      // Si aún no existe registro en BD, lo crea primero
+      const resPost = await fetch(`${apiBase}/contratos`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -341,33 +383,33 @@ export default function ContratoAdopcionCard() {
         },
         body: JSON.stringify({
           postulacion_id: Number(id),
-          clausulas_personalizadas: JSON.stringify(clausulasLimpias),
-          direccion_adoptante: direccionAdoptante.trim(),
-          observaciones_contrato: observacionesContrato.trim()
+          ...payloadAjustes
         })
       });
 
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        mostrarToast(data.error || data.mensaje || 'No se pudo emitir el contrato.', 'error');
-        return;
+      const dataPost = await resPost.json().catch(() => ({}));
+      if (!resPost.ok) {
+        throw new Error(dataPost.error || dataPost.mensaje || 'No se pudo crear el contrato.');
       }
 
-      const creado = data.datos || data.contrato || data;
-      if (creado && (creado.id || creado.estado_firma)) {
-        setContrato(creado);
-      } else {
-        await handleRefrescar(false);
-      }
+      const creado = dataPost.datos || dataPost.contrato || dataPost;
+      const estadoCreado = String(creado?.estado_firma || '').toLowerCase();
 
-      setModoEdicion(false);
-      mostrarToast('¡Contrato emitido! Se envió el documento y código OTP al adoptante.');
-    } catch {
-      mostrarToast('Error de conexión al emitir el contrato.', 'error');
-    } finally {
-      setEmitiendo(false);
+      // Si POST /contratos creó un borrador, lo envía inmediatamente al adoptante
+      if (creado?.id && estadoCreado === 'borrador') {
+        await enviarContrato(creado.id);
+      }
     }
-  };
+
+    await handleRefrescar(false);
+    setModoEdicion(false);
+    mostrarToast('¡Contrato enviado! Se despachó el documento y código OTP al adoptante.');
+  } catch (err) {
+    mostrarToast(err.message || 'Error de conexión al enviar el contrato.', 'error');
+  } finally {
+    setEmitiendo(false);
+  }
+};
 
   // Descarga PDF directa sin ventana de about:blank
   const handleDescargarPDF = async () => {
@@ -515,16 +557,17 @@ export default function ContratoAdopcionCard() {
               <ArrowLeft className="w-4 h-4" style={{ color: tema.principal }} /> Volver a la ficha
             </button>
 
+            {/* Badge de estado */}
             <span
               className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold border ${
                 estaFirmado
                   ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
-                  : contrato
+                  :   estaEnviado
                     ? ''
                     : 'bg-amber-100 text-amber-700 border-amber-200'
               }`}
               style={
-                !estaFirmado && contrato
+                estaEnviado
                   ? {
                       backgroundColor: hexARgba(tema.principal, 0.16),
                       color: tema.principal,
@@ -537,7 +580,7 @@ export default function ContratoAdopcionCard() {
                 <>
                   <CheckCircle className="w-3.5 h-3.5" /> Firmado
                 </>
-              ) : contrato ? (
+              ) : estaEnviado ? (
                 <>
                   <Clock className="w-3.5 h-3.5" /> Enviado · Pendiente de firma
                 </>
@@ -550,71 +593,71 @@ export default function ContratoAdopcionCard() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Alternar modo edición si aún no está firmado y es fundación */}
-            {esFundacion && !estaFirmado && (
-              <button
-                type="button"
-                onClick={() => setModoEdicion((prev) => !prev)}
-                className="px-3.5 py-2 rounded-xl border bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
-                style={{ borderColor: hexARgba(tema.principal, 0.35) }}
-              >
-                <Edit3 className="w-3.5 h-3.5" style={{ color: tema.principal }} />
-                {modoEdicion ? 'Vista previa' : 'Editar documento'}
-              </button>
-            )}
-
-            {/* Guardar ajustes */}
-            {esFundacion && !estaFirmado && modoEdicion && (
-              <button
-                type="button"
-                onClick={handleGuardarAjustes}
-                disabled={guardando}
-                className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
-              >
-                <Save className="w-3.5 h-3.5" />
-                {guardando ? 'Guardando...' : 'Guardar ajustes'}
-              </button>
-            )}
-
-            {/* Refrescar si ya fue enviado */}
-            {contrato && !estaFirmado && (
-              <button
-                type="button"
-                onClick={() => handleRefrescar(true)}
-                disabled={refrescando}
-                className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border flex items-center gap-1.5 transition cursor-pointer"
-                style={{ borderColor: hexARgba(tema.principal, 0.3) }}
-              >
-                <RefreshCw className={`w-3.5 h-3.5 ${refrescando ? 'animate-spin' : ''}`} style={{ color: tema.principal }} />
-                Actualizar
-              </button>
-            )}
-
-            {/* Descargar PDF limpio */}
+          {/* Alternar modo edición solo mientras sea borrador */}
+          {esFundacion && esBorrador && (
             <button
               type="button"
-              onClick={handleDescargarPDF}
-              disabled={generandoPdf}
-              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer disabled:opacity-50"
+              onClick={() => setModoEdicion((prev) => !prev)}
+              className="px-3.5 py-2 rounded-xl border bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition cursor-pointer"
+              style={{ borderColor: hexARgba(tema.principal, 0.35) }}
             >
-              <Download className="w-3.5 h-3.5" />
-              {generandoPdf ? 'Generando PDF...' : 'Descargar PDF'}
+              <Edit3 className="w-3.5 h-3.5" style={{ color: tema.principal }} />
+              {modoEdicion ? 'Vista previa' : 'Editar documento'}
             </button>
+          )}
 
-            {/* Emitir y enviar al adoptante */}
-            {esFundacion && !contrato && (
-              <button
-                type="button"
-                onClick={handleEmitirYEnviar}
-                disabled={emitiendo}
-                className="px-4 py-2 rounded-xl text-white font-extrabold text-xs flex items-center gap-1.5 shadow-sm hover:opacity-90 transition cursor-pointer disabled:opacity-50"
-                style={{ backgroundColor: tema.principal }}
-              >
-                <Send className="w-3.5 h-3.5" />
-                {emitiendo ? 'Enviando...' : 'Emitir y Enviar Contrato'}
-              </button>
-            )}
-          </div>
+          {/* Guardar ajustes del borrador sin enviar todavía */}
+          {esFundacion && esBorrador && modoEdicion && (
+            <button
+              type="button"
+              onClick={handleGuardarAjustes}
+              disabled={guardando || emitiendo}
+              className="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-xs flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50"
+            >
+              <Save className="w-3.5 h-3.5" />
+              {guardando ? 'Guardando...' : 'Guardar borrador'}
+            </button>
+          )}
+
+          {/* Refrescar solo cuando ya fue enviado y está pendiente de firma */}
+          {estaEnviado && (
+            <button
+              type="button"
+              onClick={() => handleRefrescar(true)}
+              disabled={refrescando}
+              className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 font-bold text-xs border flex items-center gap-1.5 transition cursor-pointer"
+              style={{ borderColor: hexARgba(tema.principal, 0.3) }}
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refrescando ? 'animate-spin' : ''}`} style={{ color: tema.principal }} />
+              Actualizar
+            </button>
+          )}
+
+          {/* Descargar PDF limpio */}
+          <button
+            type="button"
+            onClick={handleDescargarPDF}
+            disabled={generandoPdf}
+            className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs transition cursor-pointer disabled:opacity-50"
+          >
+            <Download className="w-3.5 h-3.5" />
+            {generandoPdf ? 'Generando PDF...' : 'Descargar PDF'}
+          </button>
+
+          {/* Enviar al adoptante (visible mientras sea borrador) */}
+          {esFundacion && esBorrador && (
+            <button
+              type="button"
+              onClick={handleEmitirYEnviar}
+              disabled={emitiendo || guardando}
+              className="px-4 py-2 rounded-xl text-white font-extrabold text-xs flex items-center gap-1.5 shadow-sm hover:opacity-90 transition cursor-pointer disabled:opacity-50"
+              style={{ backgroundColor: tema.principal }}
+            >
+              <Send className="w-3.5 h-3.5" />
+              {emitiendo ? 'Enviando...' : 'Enviar al adoptante'}
+            </button>
+          )}
+        </div>
         </div>
       </div>
 

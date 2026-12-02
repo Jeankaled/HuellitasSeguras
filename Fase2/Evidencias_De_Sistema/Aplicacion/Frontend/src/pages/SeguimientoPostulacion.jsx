@@ -504,21 +504,35 @@ export default function SeguimientoPostulacion() {
     try {
       const firmaDataUrl = canvasFirmaRef.current?.toDataURL('image/png') || '';
       const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.');
+      }
 
-      const contratoId = contratoDigital?.id;
-      const endpointPrimario = contratoId
-        ? `${apiBase}/contratos/${contratoId}/firmar`
-        : `${apiBase}/contratos/postulacion/${postulacion.id}/firmar`;
+      let contratoId = contratoDigital?.id;
+
+      // Si aún no tenemos el ID del contrato, lo buscamos primero por postulacion_id
+      if (!contratoId) {
+        const resBuscar = await fetch(`${apiBase}/contratos/postulacion/${postulacion.id}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const dataBuscar = await resBuscar.json().catch(() => ({}));
+        if (!resBuscar.ok) {
+          throw new Error(dataBuscar.error || 'No se encontró un contrato enviado para esta postulación.');
+        }
+        const encontrado = dataBuscar.datos || dataBuscar;
+        contratoId = encontrado?.id;
+      }
+
+      if (!contratoId) {
+        throw new Error('La fundación aún no ha enviado el contrato para firma.');
+      }
 
       const payload = JSON.stringify({
         codigo_otp: otpLimpio,
-        otp: otpLimpio,
-        firma_imagen: firmaDataUrl,
-        firma_base64: firmaDataUrl,
-        acepta_terminos: true
+        firma_base64: firmaDataUrl
       });
 
-      let respuesta = await fetch(endpointPrimario, {
+      const respuesta = await fetch(`${apiBase}/contratos/${contratoId}/firmar`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -526,18 +540,6 @@ export default function SeguimientoPostulacion() {
         },
         body: payload
       });
-
-      // Fallback si el backend expone PUT en lugar de POST para firmar
-      if (respuesta.status === 404 || respuesta.status === 405) {
-        respuesta = await fetch(endpointPrimario, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`
-          },
-          body: payload
-        });
-      }
 
       const data = await respuesta.json().catch(() => ({}));
       if (!respuesta.ok) {
