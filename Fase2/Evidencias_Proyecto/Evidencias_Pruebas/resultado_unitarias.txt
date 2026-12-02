@@ -1,0 +1,25 @@
+﻿
+> backend@1.0.0 test:unitarias
+> jest test/unitarias --runInBand --no-color
+
+node.exe : PASS test/unitarias/verificarToken.test.js
+En línea: 1 Carácter: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (PASS test/unita...arToken.test.js:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  ÔùÅ Console
+
+    console.log
+      Ôùç injected env (9) from .env // tip: Ôùê secrets for agents [www.dotenvx.com]
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+PASS test/unitarias/reglasNegocio.test.js
+
+Test Suites: 2 passed, 2 total
+Tests:       7 passed, 7 total
+Snapshots:   0 total
+Time:        0.542 s, estimated 1 s
+Ran all test suites matching test/unitarias.

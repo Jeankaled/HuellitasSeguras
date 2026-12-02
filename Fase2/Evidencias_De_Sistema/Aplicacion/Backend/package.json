@@ -5,7 +5,12 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "dev": "nodemon index.js"
+    "dev": "nodemon index.js",
+    "test": "jest --runInBand --forceExit",
+    "test:unitarias": "jest test/unitarias --runInBand",
+    "test:integracion": "jest test/integracion --runInBand --forceExit",
+    "test:seguridad": "jest test/seguridad --runInBand --forceExit",
+    "test:rendimiento": "node test/rendimiento/carga_endpoints.perf.js"
   },
   "keywords": [],
   "author": "",
@@ -24,6 +29,14 @@
     "pg": "^8.23.0"
   },
   "devDependencies": {
-    "nodemon": "^3.1.14"
+    "jest": "^30.5.2",
+    "nodemon": "^3.1.14",
+    "supertest": "^7.3.2"
+  },
+  "jest": {
+  "moduleNameMapper": {
+    "^pdfkit$": "<rootDir>/test/__mocks__/pdfkit.js"
   }
+}
+
 }

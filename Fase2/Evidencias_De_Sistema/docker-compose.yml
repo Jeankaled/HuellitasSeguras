@@ -1,0 +1,55 @@
+services:
+  db_huellita_segura:
+    image: postgres:15-alpine
+    container_name: postgres_huellitas_fullstack
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:-usuario_ejemplo}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-cambiar_por_password_seguro}
+      POSTGRES_DB: ${DB_NAME:-huellita_segura_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata_fullstack:/var/lib/postgresql/data
+      - ./Base_Datos/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-admin_huellita} -d ${DB_NAME:-huellita_segura_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./Aplicacion/Backend
+      dockerfile: Dockerfile
+    container_name: backend_huellitas
+    restart: always
+    depends_on:
+      db_huellita_segura:
+        condition: service_healthy
+    env_file:
+      - ./Aplicacion/Backend/.env
+    environment:
+      DB_HOST: db_huellita_segura
+      DB_PORT: 5432
+      PORT: 3000
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./Aplicacion/Backend/uploads:/app/uploads
+
+  frontend:
+    build:
+      context: ./Aplicacion/Frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: http://localhost:3000
+    container_name: frontend_huellitas
+    restart: always
+    depends_on:
+      - backend
+    ports:
+      - "5173:5173"
+
+volumes:
+  pgdata_fullstack:

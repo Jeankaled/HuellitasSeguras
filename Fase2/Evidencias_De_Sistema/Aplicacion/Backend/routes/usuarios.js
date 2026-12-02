@@ -28,17 +28,19 @@ router.post('/', async (req, res) => {
 
 router.get('/', async (req, res) => {
     try {
-        const resultado = await db.query('SELECT * FROM Usuarios'); 
-        
+        const { refugio_id } = req.usuario;
+        const resultado = await db.query(
+            'SELECT id, refugio_id, rut, nombre_completo, email, rol FROM Usuarios WHERE refugio_id = $1 ORDER BY id ASC',
+            [refugio_id]
+        );
         res.json({
-            mensaje: "Lista de usuarios obtenida con éxito",
+            mensaje: "Lista de usuarios obtenida",
             cantidad: resultado.rowCount,
             datos: resultado.rows
         });
-
     } catch (error) {
         console.error("Error al consultar usuarios:", error);
-        res.status(500).json({ error: "Hubo un problema al consultar la base de datos" });
+        res.status(500).json({ error: "Error interno al consultar usuarios" });
     }
 });
 
