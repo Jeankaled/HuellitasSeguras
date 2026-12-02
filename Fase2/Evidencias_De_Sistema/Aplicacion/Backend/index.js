@@ -86,6 +86,10 @@ app.use((err, req, res, next) => {
     next();
 });
 
-app.listen(PORT, () => {
-    console.log(` Servidor ejecutándose en http://localhost:${PORT}`);
-});
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(` Servidor ejecutándose en http://localhost:${PORT}`);
+    });
+}
+
+module.exports = app;

@@ -1,0 +1,24 @@
+﻿
+> backend@1.0.0 test:rendimiento
+> node test/rendimiento/carga_endpoints.perf.js
+
+Ôùç injected env (10) from .env // tip: Ôîÿ enable debugging { debug: true }
+Ôùç injected env (0) from .env // tip: Ôîÿ enable debugging { debug: true }
+Ôùç injected env (0) from .env // tip: Ôîÿ suppress logs { quiet: true }
+Ôùç injected env (0) from .env // tip: Ôîÿ custom filepath { path: '/custom/path/.env' }
+Ôùç injected env (0) from .env // tip: Ôùê secrets for agents [www.dotenvx.com]
+
+ Iniciando Prueba de Rendimiento en http://localhost:3099...
+ Conexi├│n exitosa a PostgreSQL (Docker)
+====================================================
+ RESULTADOS PRUEBA DE RENDIMIENTO (GET /animales)
+====================================================
+ÔÇó Peticiones totales     : 110 (Concurrencia: 10)
+ÔÇó Respuestas exitosas    : 110
+ÔÇó Errores de servidor 5xx: 0
+ÔÇó Latencia Promedio      : 12.79 ms
+ÔÇó Latencia P95           : 42.54 ms (Umbral RNF: < 2000 ms)
+ÔÇó Latencia M├íxima        : 45.02 ms
+ÔÇó Throughput             : 685.11 req/seg
+====================================================
+ APROBADO: El sistema cumple con los criterios de rendimiento.
