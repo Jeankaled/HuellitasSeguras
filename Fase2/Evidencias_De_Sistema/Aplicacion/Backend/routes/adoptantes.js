@@ -38,7 +38,7 @@ router.get('/', verificarToken, async (req, res) => {
         }
 
         const resultado = await db.query(
-            `SELECT a.id, a.rut, a.nombre_completo, a.email, a.telefono, a.direccion
+            `SELECT a.id, a.rut, a.nombre_completo, a.email, a.telefono, a.region, a.direccion
              FROM Adoptantes a
              WHERE a.id IN (
                  SELECT adoptante_id FROM Postulaciones WHERE refugio_id = $1
@@ -69,7 +69,7 @@ router.get('/:id', verificarToken, async (req, res) => {
         }
 
         const resultado = await db.query(
-            'SELECT id, rut, nombre_completo, email, telefono, direccion, foto_perfil, preferencia_mascota, estado_verificacion_contacto FROM Adoptantes WHERE id = $1',
+            'SELECT id, rut, nombre_completo, email, telefono, region, direccion, foto_perfil, preferencia_mascota, estado_verificacion_contacto FROM Adoptantes WHERE id = $1',
             [id]
         );
         if (resultado.rowCount === 0) return res.status(404).json({ error: "Adoptante no encontrado" });
@@ -114,7 +114,7 @@ router.patch('/preferencias', verificarToken, async (req, res) => {
 
 router.post('/', async (req, res) => {
     try {
-        const { rut, nombre_completo, email, telefono, direccion, password } = req.body;
+        const { rut, nombre_completo, email, telefono, region, direccion, password } = req.body;
 
         if (!nombre_completo || !email || !password) {
             return res.status(400).json({ error: "Faltan campos obligatorios para crear la cuenta básica" });
@@ -131,9 +131,9 @@ router.post('/', async (req, res) => {
         const password_hash = await bcrypt.hash(password, salt);
 
         const nuevoAdoptante = await db.query(
-            `INSERT INTO Adoptantes (rut, nombre_completo, email, password_hash, telefono, direccion) 
-             VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, nombre_completo, email, foto_perfil`,
-            [rutLimpio, nombre_completo, emailLimpio, password_hash, telefono || null, direccion || null]
+            `INSERT INTO Adoptantes (rut, nombre_completo, email, password_hash, telefono, region, direccion) 
+             VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id, nombre_completo, email, foto_perfil`,
+            [rutLimpio, nombre_completo, emailLimpio, password_hash, telefono || null, region || null, direccion || null]
         );
 
         const adoptanteCreado = nuevoAdoptante.rows[0];
@@ -189,6 +189,7 @@ router.put('/:id', verificarToken, subirFotoPerfil, async (req, res) => {
         const nombreFinal = limpiarTexto(req.body.nombre_completo || req.body.nombre);
         const telefonoFinal = limpiarTexto(req.body.telefono);
         const direccionFinal = limpiarTexto(req.body.direccion);
+        const regionFinal = limpiarTexto(req.body.region);
         const preferenciaFinal = limpiarTexto(req.body.preferencia_mascota);
 
         if (telefonoFinal && telefonoFinal.length > 20) {
@@ -209,16 +210,18 @@ router.put('/:id', verificarToken, subirFotoPerfil, async (req, res) => {
             `UPDATE Adoptantes 
              SET nombre_completo = COALESCE($1::varchar, nombre_completo), 
                  telefono = COALESCE($2::varchar, telefono), 
-                 direccion = COALESCE($3::varchar, direccion), 
-                 preferencia_mascota = COALESCE($4::varchar, preferencia_mascota),
-                 estado_verificacion_contacto = COALESCE($5::boolean, estado_verificacion_contacto),
-                 foto_perfil = COALESCE($6::varchar, foto_perfil)
-             WHERE id = $7::integer 
-             RETURNING id, rut, nombre_completo, email, telefono, direccion, foto_perfil, preferencia_mascota, estado_verificacion_contacto`,
+                 direccion = COALESCE($3::varchar, direccion),
+                 region = COALESCE($4::varchar, region), 
+                 preferencia_mascota = COALESCE($5::varchar, preferencia_mascota),
+                 estado_verificacion_contacto = COALESCE($6::boolean, estado_verificacion_contacto),
+                 foto_perfil = COALESCE($7::varchar, foto_perfil)
+             WHERE id = $8::integer 
+             RETURNING id, rut, nombre_completo, email, telefono, direccion, region, foto_perfil, preferencia_mascota, estado_verificacion_contacto`,
             [
                 nombreFinal,
                 telefonoFinal,
                 direccionFinal,
+                regionFinal,
                 preferenciaFinal,
                 estadoVerifFinal,
                 nuevaFotoUrl,

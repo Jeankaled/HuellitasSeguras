@@ -13,16 +13,16 @@ const inyectarDatosMasivos = async () => {
 
         // 1. CREAR REFUGIOS CON IDENTIDAD VISUAL ÚNICA
         const refugio1 = await db.query(
-            `INSERT INTO Refugios (rut, nombre_organizacion, direccion, email_contacto, telefono, historia, color_principal, color_secundario, estado_verificacion)
-             VALUES ('11.111.111-1', 'Patitas Felices', 'Calle Falsa 123, Santiago', 'contacto@patitas.cl', '+56912345678',
+            `INSERT INTO Refugios (rut, nombre_organizacion, region, direccion, email_contacto, telefono, historia, color_principal, color_secundario, estado_verificacion)
+             VALUES ('11.111.111-1', 'Patitas Felices', 'Santiago', 'Calle Falsa 123, Santiago', 'contacto@patitas.cl', '+56912345678',
                      'Rescatamos, rehabilitamos y buscamos hogares responsables para perros en situación de abandono desde 2018.',
                      '#F9A8D4', '#93C5FD', 'aprobado') RETURNING id;`
         );
         const ref1_id = refugio1.rows[0].id;
 
         const refugio2 = await db.query(
-            `INSERT INTO Refugios (rut, nombre_organizacion, direccion, email_contacto, telefono, historia, color_principal, color_secundario, estado_verificacion)
-             VALUES ('77.777.777-7', 'Fundación Esperanza', 'Av. Los Pinos 456, Providencia', 'contacto@esperanza.cl', '+56998877665',
+            `INSERT INTO Refugios (rut, nombre_organizacion, region, direccion, email_contacto, telefono, historia, color_principal, color_secundario, estado_verificacion)
+             VALUES ('77.777.777-7', 'Fundación Esperanza', 'Valparaíso', 'Av. Los Pinos 456, Providencia', 'contacto@esperanza.cl', '+56998877665',
                      'Organización dedicada al rescate felino, esterilización comunitaria y tenencia responsable bajo Ley 21.020.',
                      '#34D399', '#FDE047', 'aprobado') RETURNING id;`
         );
