@@ -3,6 +3,25 @@ import { useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { X, Scale, FileText, Shield, CheckCircle } from 'lucide-react'; // 👈 Importamos iconos para el modal
 
+const REGIONES_CHILE = [
+  'Arica y Parinacota',
+  'Tarapacá',
+  'Antofagasta',
+  'Atacama',
+  'Coquimbo',
+  'Valparaíso',
+  'Metropolitana de Santiago',
+  "Libertador General Bernardo O'Higgins",
+  'Maule',
+  'Ñuble',
+  'Biobío',
+  'La Araucanía',
+  'Los Ríos',
+  'Los Lagos',
+  'Aysén del General Carlos Ibáñez del Campo',
+  'Magallanes y de la Antártica Chilena'
+];
+
 export default function Registro() {
   const navigate = useNavigate();
   
@@ -14,6 +33,7 @@ export default function Registro() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [telefono, setTelefono] = useState('');
+  const [region, setRegion] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordError, setPasswordError] = useState('');
@@ -121,6 +141,11 @@ export default function Registro() {
       return;
     }
 
+    if (!region) {
+      toast.error('Debes seleccionar una región.');
+      return;
+    }
+
     if (!aceptaTerminos || !aceptaLeyes) {
       toast.error('Debes aceptar los Términos y Condiciones y las Leyes Chilenas vigentes para registrarte.');
       return;
@@ -151,6 +176,7 @@ export default function Registro() {
         formData.append('email_contacto', correo);
         formData.append('password', password);
         formData.append('telefono', telefono);
+        formData.append('region', region);
         formData.append('direccion', direccion);
         formData.append('color_principal', colorPrincipal);
         formData.append('color_secundario', colorSecundario);
@@ -162,8 +188,24 @@ export default function Registro() {
         });
 
         const data = await respuesta.json();
-        
+
         if (!respuesta.ok) throw new Error(data.error || 'Error al registrar fundación');
+
+        // 1. Limpiamos sesiones anteriores y guardamos la nueva (igual que en adoptante)
+        localStorage.removeItem('token');
+        localStorage.removeItem('usuario');
+
+        if (data.token) {
+           localStorage.setItem('token', data.token);
+        }
+        if (data.usuario) {
+          localStorage.setItem('usuario', JSON.stringify(data.usuario));
+        }
+
+          toast.success('¡Fundación creada con éxito! Ingresando a tu panel...', { id: toastId });
+
+          // 2. Cambia '/dashboard' por la ruta exacta que usas en tu App.jsx
+          setTimeout(() => navigate('/dashboard'), 1500);
 
         toast.success('¡Fundación y Administrador creados con éxito! Redirigiendo...', { id: toastId });
         setTimeout(() => navigate('/login'), 1500);
@@ -175,6 +217,7 @@ export default function Registro() {
           email: correo,
           password: password,
           telefono: telefono,
+          region: region,
           direccion: direccionAdoptante
         };
 
@@ -392,8 +435,22 @@ export default function Registro() {
                   <input 
                     type="text" placeholder="📱 Teléfono (Opcional)" 
                     value={telefono} onChange={(e) => setTelefono(e.target.value)}
-                    className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm md:col-span-2"
+                    className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm"
                   />
+
+                  <select
+                    value={region}
+                    onChange={(e) => setRegion(e.target.value)}
+                    className={`w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm bg-white ${region ? 'text-slate-700' : 'text-slate-400'}`}
+                    required
+                  >
+                    <option value="" disabled>🗺️ Selecciona tu Región</option>
+                    {REGIONES_CHILE.map((reg) => (
+                      <option key={reg} value={reg} className="text-slate-700">
+                        {reg}
+                      </option>
+                    ))}
+                  </select>
 
                   <input 
                     type="text" placeholder="📍 Dirección (Ej. Av. Libertador 123)" 
@@ -481,6 +538,21 @@ export default function Registro() {
                       value={telefono} onChange={(e) => setTelefono(e.target.value)}
                       className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm" required
                     />
+
+                    <select
+                      value={region}
+                      onChange={(e) => setRegion(e.target.value)}
+                      className={`w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm bg-white ${region ? 'text-slate-700' : 'text-slate-400'}`}
+                      required
+                    >
+                      <option value="" disabled>🗺️ Región de la Fundación</option>
+                      {REGIONES_CHILE.map((reg) => (
+                        <option key={reg} value={reg} className="text-slate-700">
+                          {reg}
+                        </option>
+                      ))}
+                    </select>
+
                     <input 
                       type="text" placeholder="📍 Dirección Física" 
                       value={direccion} onChange={(e) => setDireccion(e.target.value)}
