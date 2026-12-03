@@ -70,10 +70,11 @@ export default function CatalogoMascotasRefugio() {
         }
 
         if (res.ok) {
-          const data = await res.json();
-          setRefugio(data.fundacion);
-          setAnimales(data.animales || []);
-        } else {
+        const data = await res.json();
+        console.log("Datos de fundación que llegan:", data.fundacion); // <-- revisa esto en F12 (Consola)
+        setRefugio(data.fundacion);
+        setAnimales(data.animales || []);
+      } else {
           console.error("Error al cargar los datos de la fundación");
         }
       } catch (error) {
@@ -216,8 +217,8 @@ export default function CatalogoMascotasRefugio() {
             <h2 className="text-2xl md:text-4xl font-extrabold text-slate-800 tracking-tight">
               {refugio?.nombre_organizacion || "Cargando..."}
             </h2>
-            <p className="text-slate-500 text-[11px] md:text-sm font-medium mt-1 md:mt-2 px-2 md:px-0">
-              {refugio?.descripcion || "Somos una organización comprometida con el rescate, rehabilitación y búsqueda de hogares llenos de amor."}
+            <p className="text-slate-600 text-xs md:text-sm font-medium mt-2 px-2 md:px-0 leading-relaxed whitespace-pre-line">
+              {refugio?.historia || refugio?.descripcion || "Somos una organización comprometida con el rescate, rehabilitación y búsqueda de hogares llenos de amor."}
             </p>
 
             <div className="flex flex-col sm:flex-row flex-wrap justify-center md:justify-start gap-2 md:gap-4 mt-4 text-[11px] md:text-xs font-semibold text-slate-600">

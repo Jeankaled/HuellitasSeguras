@@ -284,6 +284,9 @@ export default function SeguimientoPostulacion() {
           let objContrato = null;
           if (resContrato && resContrato.ok) {
             const dataContrato = await resContrato.json();
+            if (dataContrato?.datos?.id) {
+              setContratoDigital(dataContrato.datos);
+            }
             const candidato = dataContrato.datos || dataContrato.contrato || dataContrato;
             if (candidato && (candidato.id || candidato.estado_firma)) {
               objContrato = candidato;
