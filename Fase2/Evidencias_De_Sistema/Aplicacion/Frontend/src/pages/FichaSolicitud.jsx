@@ -12,6 +12,7 @@ import MarcoLegal from './MarcoLegal';
 import {
   emitirContrato,
   obtenerContratoPorPostulacion,
+  enviarContrato
 } from '../services/contratosApi';
 
 // Convierte un color hex (#F9A8D4 o #F9A) a rgba con transparencia
@@ -32,7 +33,7 @@ const hexARgba = (hex, alpha = 1) => {
 export default function FichaSolicitud() {
   const { id } = useParams();
   const navigate = useNavigate();
-  
+
   // Estados principales
   const [tabActiva, setTabActiva] = useState('formulario');
   const [cargando, setCargando] = useState(true);
@@ -40,6 +41,22 @@ export default function FichaSolicitud() {
   const [solicitud, setSolicitud] = useState(null);
   const [enviandoAccion, setEnviandoAccion] = useState(false);
   const [emitiendo, setEmitiendo] = useState(false);
+
+  // Estados de revisión previa del contrato
+  const [modalRevisionContrato, setModalRevisionContrato] = useState(false);
+  const [revisadosPorId, setRevisadosPorId] = useState({});
+
+  const contratoRevisado = solicitud?.id
+    ? (revisadosPorId[solicitud.id] ??
+        sessionStorage.getItem(`contrato_revisado_${solicitud.id}`) === 'true')
+    : false;
+
+  const marcarContratoRevisado = (valor) => {
+    if (!solicitud?.id) return;
+    sessionStorage.setItem(`contrato_revisado_${solicitud.id}`, String(valor));
+    setRevisadosPorId((prev) => ({ ...prev, [solicitud.id]: valor }));
+  };
+
   // Estados de Etapa 2: Checklist de Evaluación y Notas Internas
   const [checklist, setChecklist] = useState({
     entrevista: false,
@@ -213,12 +230,15 @@ export default function FichaSolicitud() {
   const handleEmitirContrato = async () => {
   try {
     setEmitiendo(true);
-    await emitirContrato(solicitud.id);
-    const contratoActualizado = await obtenerContratoPorPostulacion(solicitud.id);
-    setContrato(contratoActualizado);
-    alert('Contrato emitido y código OTP enviado al correo del adoptante.');
+    if (contratoBorrador && contrato?.id) {
+      await enviarContrato(contrato.id);
+    } else {
+      await emitirContrato(solicitud.id);
+    }
+    await consultarContrato(solicitud.id, true);
   } catch (error) {
-    alert(error.message || 'No se pudo emitir el contrato.');
+    console.error('Error al enviar contrato:', error);
+    alert(error.message || 'No se pudo enviar el contrato al adoptante');
   } finally {
     setEmitiendo(false);
   }
@@ -676,8 +696,13 @@ export default function FichaSolicitud() {
   const yaSuperoEvaluacion = ordenEstados.indexOf(solicitud.estado) >= ordenEstados.indexOf('Revisión de Documentos');
   const bloqueoEvaluacion = !checklistCompleto && !yaSuperoEvaluacion;
   const esAprobacionFinal = modalConfirmacionEtapa.nombreEtapaTexto === 'Aprobada';
-  const estadoFirma = String(contrato?.estado_firma || contrato?.estado || '').toLowerCase();
-  const contratoFirmado = estadoFirma === 'firmado';
+  
+  const estadoContrato = String(contrato?.estado_firma || '').toLowerCase();  
+  const contratoFirmado = estadoContrato === 'firmado';
+  const contratoEnviado = estadoContrato === 'enviado';
+  const contratoBorrador = Boolean(contrato) && !contratoFirmado && !contratoEnviado;
+  const puedeEnviarContrato = contratoBorrador || contratoRevisado;
+
   const firmaImagenUrl = contrato?.firma_imagen_url ? formatearUrlImagen(contrato.firma_imagen_url) : '';
 
   return (
@@ -2225,10 +2250,12 @@ export default function FichaSolicitud() {
                             className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-extrabold self-start sm:self-auto border ${
                               contratoFirmado
                                 ? 'bg-emerald-100 text-emerald-700 border-emerald-200'
+                                : contratoBorrador
+                                ? 'bg-amber-50 text-amber-700 border-amber-200'
                                 : ''
                             }`}
                             style={
-                              !contratoFirmado
+                              contratoEnviado
                                 ? {
                                     backgroundColor: '#ffffff',
                                     color: tema.principal,
@@ -2241,6 +2268,10 @@ export default function FichaSolicitud() {
                               <>
                                 <CheckCircle className="w-3.5 h-3.5" /> Firmado por el adoptante
                               </>
+                            ) : contratoBorrador ? (
+                              <>
+                                <FileText className="w-3.5 h-3.5" /> Borrador editado · Sin enviar
+                              </>
                             ) : (
                               <>
                                 <Clock className="w-3.5 h-3.5" /> Enviado · Pendiente de firma
@@ -2250,43 +2281,115 @@ export default function FichaSolicitud() {
                         )}
                       </div>
 
-                      {!contrato ? (
+                      {/* CASO 1: AÚN NO EXISTE CONTRATO O ESTÁ EN BORRADOR (EDITABLE Y LISTO PARA ENVIAR) */}
+                      {!contrato || contratoBorrador ? (
                         <div
-                          className="bg-white rounded-xl border p-4 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4"
+                          className="bg-white rounded-xl border p-4 space-y-4"
                           style={{ borderColor: hexARgba(tema.principal, 0.28) }}
                         >
-                          <p className="text-xs md:text-sm text-slate-600 leading-relaxed">
-                            Puedes revisar o editar las cláusulas del contrato o emitirlo directamente para{' '}
-                            <strong>{solicitud.postulante.nombre}</strong> por la adopción de{' '}
-                            <strong>{solicitud.mascota.nombre}</strong> con envío de código OTP.
-                          </p>
-                          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto shrink-0">
-                            <button
-                              type="button"
-                              onClick={() => navigate(`/solicitudes/${solicitud.id}/contrato`)}
-                              disabled={enviandoAccion}
-                              className="px-4 py-2.5 rounded-xl bg-white border hover:bg-slate-50 font-extrabold text-xs md:text-sm flex items-center justify-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
-                              style={{
-                                borderColor: hexARgba(tema.principal, 0.4),
-                                color: tema.principal
-                              }}
+                          {/* Indicador de pasos */}
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                            <div
+                              className={`flex items-center gap-2 p-2.5 rounded-xl border font-bold ${
+                                puedeEnviarContrato
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                                  : 'bg-slate-50 border-slate-200 text-slate-700'
+                              }`}
                             >
-                              <ExternalLink className="w-4 h-4" />
-                              Revisar / Editar
+                              <span
+                                className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 ${
+                                  puedeEnviarContrato ? 'bg-emerald-500 text-white' : 'bg-slate-300 text-white'
+                                }`}
+                              >
+                                {puedeEnviarContrato ? '✓' : '1'}
+                              </span>
+                              <span>
+                                {contratoBorrador
+                                  ? 'Paso 1: Borrador guardado y editado'
+                                  : 'Paso 1: Ver, editar y aprobar información'}
+                              </span>
+                            </div>
+
+                            <div
+                              className={`flex items-center gap-2 p-2.5 rounded-xl border font-bold ${
+                                puedeEnviarContrato
+                                  ? 'bg-white text-slate-800'
+                                  : 'bg-slate-50 border-slate-200 text-slate-400'
+                              }`}
+                              style={
+                                puedeEnviarContrato
+                                  ? { borderColor: hexARgba(tema.principal, 0.45) }
+                                  : undefined
+                              }
+                            >
+                              <span
+                                className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-extrabold shrink-0 text-white"
+                                style={{
+                                  backgroundColor: puedeEnviarContrato ? tema.principal : '#cbd5e1'
+                                }}
+                              >
+                                2
+                              </span>
+                              <span>Paso 2: Enviar al adoptante (con OTP)</span>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                            <p className="text-xs md:text-sm text-slate-600 leading-relaxed">
+                              {contratoBorrador ? (
+                                <>
+                                  Tienes un borrador guardado para <strong>{solicitud.mascota.nombre}</strong>. Puedes seguir editándolo o enviarlo ahora mismo a{' '}
+                                  <strong>{solicitud.postulante.nombre}</strong> para su firma con código OTP.
+                                </>
+                              ) : contratoRevisado ? (
+                                <>
+                                  Borrador revisado y aprobado. Ya puedes enviar el contrato de{' '}
+                                  <strong>{solicitud.mascota.nombre}</strong> a{' '}
+                                  <strong>{solicitud.postulante.nombre}</strong> para su firma con código OTP.
+                                </>
+                              ) : (
+                                <>
+                                  Primero revisa o edita las cláusulas del contrato de{' '}
+                                  <strong>{solicitud.mascota.nombre}</strong>. Una vez listo el borrador, se habilitará el envío al adoptante.
+                                </>
+                              )}
+                            </p>
+
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => navigate(`/solicitudes/${solicitud.id}/contrato`)}
+                                disabled={enviandoAccion}
+                                className="px-4 py-2.5 rounded-xl bg-white border hover:bg-slate-50 font-extrabold text-xs md:text-sm flex items-center justify-center gap-1.5 transition disabled:opacity-50 cursor-pointer"
+                                style={{
+                                  borderColor: hexARgba(tema.principal, 0.45),
+                                  color: tema.principal
+                                }}
+                              >
+                                <FileText className="w-4 h-4" />
+                                {contratoBorrador ? 'Editar contrato' : 'Ver / Editar contrato'}
+                              </button>
+
+                              <button
+                              type="button"
+                              onClick={handleEmitirContrato}
+                              disabled={enviandoAccion || !puedeEnviarContrato}
+                              title={
+                                !puedeEnviarContrato
+                                  ? 'Primero debes revisar o editar el borrador del contrato'
+                                  : 'Enviar contrato y código OTP al adoptante'
+                              }
+                              className="px-5 py-2.5 rounded-xl text-white font-extrabold text-xs md:text-sm flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                              style={{ backgroundColor: tema.principal }}
+                            >
+                              <FileCheck className="w-4 h-4" />
+                              {enviandoAccion ? 'Enviando...' : 'Enviar al adoptante'}
                             </button>
-                            <button
-                            type="button"
-                            onClick={handleEmitirContrato}
-                            disabled={enviandoAccion || emitiendo}
-                            className="px-5 py-2.5 rounded-xl text-white font-extrabold text-xs md:text-sm flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition disabled:opacity-50 cursor-pointer"
-                            style={{ backgroundColor: tema.principal }}
-                          >
-                            <FileCheck className="w-4 h-4" />
-                            {emitiendo ? 'Emitiendo...' : 'Emitir Contrato y OTP'}
-                          </button>
+                            </div>
                           </div>
                         </div>
                       ) : contratoFirmado ? (
+                        /* CASO 2: CONTRATO FIRMADO */
                         <div className="bg-white rounded-xl border border-emerald-200 p-4 space-y-4">
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                             <div
@@ -2363,12 +2466,13 @@ export default function FichaSolicitud() {
                           </div>
                         </div>
                       ) : (
+                        /* CASO 3: YA ENVIADO Y PENDIENTE DE FIRMA */
                         <div
                           className="bg-white rounded-xl border p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
                           style={{ borderColor: hexARgba(tema.principal, 0.28) }}
                         >
                           <div className="text-xs md:text-sm text-slate-600">
-                            El contrato ya fue enviado a <strong>{solicitud.postulante.nombre}</strong>. Puedes revisarlo o descargarlo en PDF, y actualizar aquí cuando lo firme.
+                            El contrato ya fue enviado a <strong>{solicitud.postulante.nombre}</strong>. Puedes verlo aquí y actualizar cuando lo firme.
                           </div>
                           <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
                             <button
@@ -2380,7 +2484,7 @@ export default function FichaSolicitud() {
                                 color: tema.principal
                               }}
                             >
-                              <ExternalLink className="w-3.5 h-3.5" /> Ver / Editar Contrato
+                              <ExternalLink className="w-3.5 h-3.5" /> Ver Contrato
                             </button>
                             <button
                               type="button"
@@ -2500,6 +2604,178 @@ export default function FichaSolicitud() {
 
         </div>
       </main>
+      {/* MODAL DE REVISIÓN PREVIA DEL CONTRATO ANTES DE ENVIAR AL ADOPTANTE */}
+      {modalRevisionContrato && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setModalRevisionContrato(false)}
+        >
+          <div
+            className="bg-white rounded-2xl max-w-2xl w-full shadow-xl border overflow-hidden flex flex-col max-h-[90vh]"
+            style={{ borderColor: hexARgba(tema.principal, 0.3) }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Cabecera */}
+            <div
+              className="px-5 py-4 border-b flex items-center justify-between gap-3"
+              style={{
+                backgroundColor: hexARgba(tema.principal, 0.08),
+                borderColor: hexARgba(tema.principal, 0.2)
+              }}
+            >
+              <div className="flex items-center gap-2.5">
+                <FileText className="w-5 h-5 shrink-0" style={{ color: tema.principal }} />
+                <div>
+                  <h3 className="font-extrabold text-slate-800 text-sm md:text-base">
+                    Revisión previa del Contrato de Adopción
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Verifica la información antes de habilitar el envío al adoptante
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setModalRevisionContrato(false)}
+                className="text-slate-400 hover:text-slate-700 cursor-pointer p-1"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Cuerpo scrollable */}
+            <div className="p-5 overflow-y-auto space-y-4 text-sm">
+              {/* Resumen de datos que irán al contrato */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
+                <p
+                  className="text-[11px] font-extrabold uppercase tracking-wider"
+                  style={{ color: tema.principal }}
+                >
+                  Datos incluidos en el contrato
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs md:text-sm">
+                  <div className="bg-white p-3 rounded-lg border border-slate-200">
+                    <span className="text-slate-400 text-[11px] block">Adoptante</span>
+                    <span className="font-bold text-slate-800">
+                      {solicitud.postulante?.nombre || 'Sin registrar'}
+                    </span>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-lg border border-slate-200">
+                    <span className="text-slate-400 text-[11px] block">RUT / Identificación</span>
+                    <span
+                      className={`font-bold ${
+                        solicitud.postulante?.rut ? 'text-slate-800' : 'text-amber-600'
+                      }`}
+                    >
+                      {solicitud.postulante?.rut || 'Falta registrar RUT'}
+                    </span>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-lg border border-slate-200">
+                    <span className="text-slate-400 text-[11px] block">Dirección / Ciudad</span>
+                    <span
+                      className={`font-bold ${
+                        solicitud.postulante?.ciudad && solicitud.postulante.ciudad !== 'No especificada'
+                          ? 'text-slate-800'
+                          : 'text-amber-600'
+                      }`}
+                    >
+                      {solicitud.postulante?.ciudad || 'No especificada'}
+                    </span>
+                  </div>
+
+                  <div className="bg-white p-3 rounded-lg border border-slate-200">
+                    <span className="text-slate-400 text-[11px] block">Mascota</span>
+                    <span className="font-bold text-slate-800">
+                      {solicitud.mascota?.nombre || 'Sin registrar'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Acceso al editor completo de cláusulas */}
+              <div
+                className="rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                style={{
+                  backgroundColor: hexARgba(tema.secundario, 0.08),
+                  borderColor: hexARgba(tema.secundario, 0.3)
+                }}
+              >
+                <div className="text-xs text-slate-700">
+                  <p className="font-extrabold text-slate-800 mb-0.5">
+                    ¿Necesitas leer el documento completo o editar cláusulas?
+                  </p>
+                  <p>
+                    Abre el editor del contrato para ajustar textos, fechas o condiciones particulares antes de enviarlo.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setModalRevisionContrato(false);
+                    navigate(`/solicitudes/${solicitud.id}/contrato`);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-white border font-extrabold text-xs flex items-center justify-center gap-1.5 hover:bg-slate-50 transition shrink-0 cursor-pointer"
+                  style={{
+                    borderColor: hexARgba(tema.principal, 0.45),
+                    color: tema.principal
+                  }}
+                >
+                  <ExternalLink className="w-3.5 h-3.5" /> Abrir editor de contrato
+                </button>
+              </div>
+
+              {/* Check de aprobación del evaluador */}
+              <label
+                className="flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition text-xs md:text-sm text-slate-700"
+                style={{
+                  backgroundColor: contratoRevisado ? hexARgba(tema.principal, 0.1) : '#f8fafc',
+                  borderColor: contratoRevisado ? hexARgba(tema.principal, 0.45) : '#e2e8f0'
+                }}
+              >
+                <input
+                  type="checkbox"
+                  checked={contratoRevisado}
+                  onChange={(e) => marcarContratoRevisado(e.target.checked)}
+                  className="mt-0.5 w-4 h-4 rounded cursor-pointer shrink-0"
+                  style={{ accentColor: tema.principal }}
+                />
+                <span>
+                  Confirmo que revisé los datos y cláusulas del contrato y lo <strong>apruebo</strong> para ser enviado a{' '}
+                  <strong>{solicitud.postulante?.nombre}</strong>.
+                </span>
+              </label>
+            </div>
+
+            {/* Pie del modal */}
+            <div className="px-5 py-4 border-t border-slate-100 bg-slate-50 flex flex-col-reverse sm:flex-row justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setModalRevisionContrato(false)}
+                className="px-4 py-2.5 rounded-xl text-slate-600 bg-white border border-slate-200 font-bold text-xs md:text-sm hover:bg-slate-100 transition cursor-pointer"
+              >
+                Cerrar
+              </button>
+
+              <button
+                type="button"
+                disabled={!contratoRevisado || enviandoAccion || emitiendo}
+                onClick={async () => {
+                  setModalRevisionContrato(false);
+                  await handleEmitirContrato();
+                }}
+                className="px-5 py-2.5 rounded-xl text-white font-extrabold text-xs md:text-sm flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
+                style={{ backgroundColor: tema.principal }}
+              >
+                <FileCheck className="w-4 h-4" />
+                {emitiendo ? 'Enviando...' : 'Enviar al adoptante'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL CARRUSEL GLOBAL (Permite navegar las 5 fotos del hogar o ampliar documentos) */}
       {visorImagenes && (
