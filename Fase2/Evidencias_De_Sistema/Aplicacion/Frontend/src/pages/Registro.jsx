@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { X, Scale, FileText, Shield, CheckCircle, ChevronDown } from 'lucide-react';
@@ -22,11 +22,35 @@ const REGIONES_CHILE = [
   'Magallanes y de la Antártica Chilena'
 ];
 
+const FOTOS_MEMORIA = [
+  { src: '/memoria/gato1.jpg', alt: 'Homenaje 1', position: 'center 35%' },
+  { src: '/memoria/gato2.jpg', alt: 'Homenaje 2', position: 'center 30%' },
+  { src: '/memoria/gato3.jpg', alt: 'Homenaje 3', position: 'center 45%' },
+  { src: '/memoria/gato4.jpg', alt: 'Homenaje 4', position: 'center 35%' },
+  { src: '/memoria/gato5.jpg', alt: 'Homenaje 5', position: 'center 40%' },
+  { src: '/memoria/gato6.jpg', alt: 'Homenaje 6', position: 'center 45%' },
+  { src: '/memoria/gato7.jpg', alt: 'Homenaje 7', position: 'center 50%' },
+];
+
 export default function Registro() {
   const navigate = useNavigate();
 
   // Tipo de cuenta: 'adoptante' o 'fundacion'
   const [tipoCuenta, setTipoCuenta] = useState('adoptante');
+
+  // Carrusel homenaje
+  const [fotoActual, setFotoActual] = useState(0);
+  const [pausarCarrusel, setPausarCarrusel] = useState(false);
+
+  useEffect(() => {
+    if (tipoCuenta !== 'adoptante' || pausarCarrusel) return;
+
+    const intervalo = setInterval(() => {
+      setFotoActual((prev) => (prev + 1) % FOTOS_MEMORIA.length);
+    }, 4500);
+
+    return () => clearInterval(intervalo);
+  }, [tipoCuenta, pausarCarrusel]);
 
   // Datos Compartidos
   const [correo, setCorreo] = useState('');
@@ -765,12 +789,56 @@ export default function Registro() {
 
         <div className="hidden lg:flex w-2/5 bg-slate-100 p-8 flex-col items-center justify-center relative border-l border-slate-200">
           {tipoCuenta === 'adoptante' ? (
-            <div className="text-center flex flex-col items-center justify-center space-y-6 animate-fadeIn">
-              <div className="text-8xl">🐶❤️🐱</div>
-              <h3 className="text-2xl font-bold text-slate-700">Encuentra a tu mejor amigo</h3>
-              <p className="text-slate-500 max-w-xs text-sm">
-                Crea tu cuenta para guardar tus mascotas favoritas, agendar visitas y comenzar un proceso de adopción responsable.
-              </p>
+            <div className="text-center flex flex-col items-center justify-center space-y-5 animate-fadeIn">
+              {/* Círculo conmemorativo con transición suave */}
+              <div className="flex flex-col items-center gap-3">
+                <div
+                  className="relative w-56 h-56 rounded-full overflow-hidden border-4 border-white ring-4 ring-pink-200/70 shadow-xl shadow-pink-200/40 bg-slate-200"
+                  onMouseEnter={() => setPausarCarrusel(true)}
+                  onMouseLeave={() => setPausarCarrusel(false)}
+                >
+                  {FOTOS_MEMORIA.map((foto, index) => (
+                    <img
+                      key={foto.src}
+                      src={foto.src}
+                      alt={foto.alt}
+                      style={{ objectPosition: foto.position }}
+                      className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ease-in-out ${
+                        index === fotoActual ? 'opacity-100' : 'opacity-0'
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                {/* Frase homenaje */}
+                <span className="inline-flex items-center gap-1.5 bg-white/90 border border-pink-100 text-slate-600 text-xs font-medium px-4 py-1.5 rounded-full shadow-sm">
+                  En memoria de mi angelita 🤍
+                </span>
+
+                {/* Indicadores discretos para cambiar de foto manualmente */}
+                <div className="flex items-center gap-1.5 pt-1">
+                  {FOTOS_MEMORIA.map((foto, index) => (
+                    <button
+                      key={foto.src}
+                      type="button"
+                      onClick={() => setFotoActual(index)}
+                      aria-label={`Ver foto ${index + 1}`}
+                      className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
+                        index === fotoActual
+                          ? 'w-5 bg-pink-400'
+                          : 'w-1.5 bg-slate-300 hover:bg-pink-300'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2 pt-1">
+                <h3 className="text-2xl font-bold text-slate-700">Encuentra a tu mejor amigo</h3>
+                <p className="text-slate-500 max-w-xs text-sm mx-auto">
+                  Crea tu cuenta para guardar tus mascotas favoritas, agendar visitas y comenzar un proceso de adopción responsable.
+                </p>
+              </div>
             </div>
           ) : (
             <div className="animate-fadeIn w-full flex flex-col items-center">
