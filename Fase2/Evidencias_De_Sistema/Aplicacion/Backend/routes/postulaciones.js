@@ -50,6 +50,8 @@ router.get('/', async (req, res) => {
                        a.nombre AS nombre_animal,
                        a.foto AS foto_animal,
                        r.nombre_organizacion AS nombre_refugio,
+                       r.direccion AS direccion_refugio,
+                       r.region AS region_refugio,
                        r.telefono AS telefono_refugio,
                        h.id AS horario_id,
                        h.fecha AS fecha_entrevista,
@@ -78,6 +80,8 @@ router.get('/', async (req, res) => {
                    ad.rut AS rut_adoptante,
                    ad.email AS correo_adoptante, 
                    ad.telefono AS telefono_adoptante,
+                   ad.direccion AS direccion_adoptante,
+                   ad.region AS region_adoptante,
                    ad.foto_perfil AS foto_adoptante
             FROM Postulaciones p
             LEFT JOIN Animales a ON p.animal_id = a.id
@@ -118,7 +122,9 @@ router.get('/:id', async (req, res) => {
                 SELECT p.*, 
                        a.nombre AS nombre_animal, a.especie AS especie_animal, a.foto AS foto_animal,
                        r.nombre_organizacion AS nombre_refugio,
-                       r.telefono AS telefono_refugio
+                       r.telefono AS telefono_refugio,
+                       r.region AS region_refugio,
+                       r.direccion AS direccion_refugio
                 FROM Postulaciones p
                 LEFT JOIN Animales a ON p.animal_id = a.id
                 LEFT JOIN Refugios r ON p.refugio_id = r.id
@@ -134,7 +140,8 @@ router.get('/:id', async (req, res) => {
                        ad.nombre_completo AS nombre_adoptante, 
                        ad.rut AS rut_adoptante,
                        ad.email AS correo_adoptante,
-                       ad.telefono AS telefono_adoptante, 
+                       ad.telefono AS telefono_adoptante,
+                       ad.region AS region_adoptante, 
                        ad.direccion AS direccion_adoptante,
                        ad.foto_perfil AS foto_adoptante
                 FROM Postulaciones p

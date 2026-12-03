@@ -3,6 +3,7 @@ CREATE TABLE Refugios (
   rut VARCHAR(20) UNIQUE NOT NULL,
   nombre_organizacion VARCHAR(150) NOT NULL,
   direccion VARCHAR(255),
+  region varchar(100),
   email_contacto VARCHAR(150),
   telefono VARCHAR(20),
   historia TEXT,
@@ -46,6 +47,7 @@ CREATE TABLE Adoptantes (
   password_hash VARCHAR(255) NOT NULL, 
   telefono VARCHAR(20),
   direccion VARCHAR(255),
+  region VARCHAR(100),S
   estado_verificacion_contacto BOOLEAN DEFAULT FALSE,
   preferencia_mascota VARCHAR(50),
   foto_perfil VARCHAR(255)

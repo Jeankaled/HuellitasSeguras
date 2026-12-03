@@ -11,7 +11,7 @@ const upload = crearUploader('logos', /jpeg|jpg|png|webp/);
 router.get('/', async (req, res) => {
     try {
         const resultado = await db.query(
-            'SELECT id, rut, nombre_organizacion, historia, direccion, email_contacto, telefono, logo_url, color_principal, color_secundario FROM Refugios'
+            'SELECT id, rut, nombre_organizacion, historia, region, direccion, email_contacto, telefono, logo_url, color_principal, color_secundario FROM Refugios'
         );
         res.json({
             mensaje: "Lista de refugios obtenida con éxito",
@@ -28,7 +28,7 @@ router.get('/:id', async (req, res) => {
     try {
         const { id } = req.params;
         const resultado = await db.query(
-            'SELECT id, rut, nombre_organizacion, historia, direccion, email_contacto, telefono, logo_url, color_principal, color_secundario FROM Refugios WHERE id = $1',
+            'SELECT id, rut, nombre_organizacion, historia, region, direccion, email_contacto, telefono, logo_url, color_principal, color_secundario FROM Refugios WHERE id = $1',
             [id]
         );
         
@@ -45,7 +45,7 @@ router.get('/:id', async (req, res) => {
 
 router.post('/', upload.single('logo'), async (req, res) => {
     try {
-        const { rut, nombre_organizacion, direccion, email_contacto, telefono, color_principal, color_secundario, password, historia } = req.body;
+        const { rut, nombre_organizacion, direccion, email_contacto, telefono, color_principal, color_secundario, password, historia, region } = req.body;
         
         if (!password) {
             return res.status(400).json({ error: "La contraseña es obligatoria" });
@@ -66,9 +66,9 @@ router.post('/', upload.single('logo'), async (req, res) => {
         const logo_url = req.file ? construirUrlPublica('logos', req.file.filename) : null;
 
         const nuevoRefugio = await db.query(
-            `INSERT INTO Refugios (rut, nombre_organizacion, direccion, email_contacto, telefono, historia, logo_url, color_principal, color_secundario, estado_verificacion) 
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pendiente') RETURNING id`,
-            [rutLimpio, nombre_organizacion, direccion, emailLimpio, telefono, historia, logo_url, color_principal, color_secundario]
+            `INSERT INTO Refugios (rut, nombre_organizacion, region, direccion, email_contacto, telefono, historia, logo_url, color_principal, color_secundario, estado_verificacion) 
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'pendiente') RETURNING id`,
+            [rutLimpio, nombre_organizacion, region || null, direccion, email_contacto, telefono, historia, logo_url, color_principal, color_secundario]
         );
 
         const refugio_id = nuevoRefugio.rows[0].id;
@@ -96,7 +96,7 @@ router.post('/', upload.single('logo'), async (req, res) => {
 router.put('/:id', upload.single('logo'), async (req, res) => {
     try {
         const { id } = req.params;
-        const { nombre_organizacion, direccion, telefono, historia, tema } = req.body;
+        const { nombre_organizacion, region, direccion, telefono, historia, tema } = req.body;
 
         let color_principal = null;
         let color_secundario = null;
@@ -115,15 +115,16 @@ router.put('/:id', upload.single('logo'), async (req, res) => {
 
         const refugioActualizado = await db.query(
             `UPDATE Refugios 
-             SET nombre_organizacion = COALESCE(NULLIF($1, ''), nombre_organizacion), 
-                 direccion = COALESCE(NULLIF($2, ''), direccion), 
-                 telefono = COALESCE(NULLIF($3, ''), telefono), 
-                 historia = COALESCE(NULLIF($4, ''), historia),
-                 logo_url = COALESCE($5, logo_url), 
-                 color_principal = COALESCE(NULLIF($6, ''), color_principal), 
-                 color_secundario = COALESCE(NULLIF($7, ''), color_secundario)
-             WHERE id = $8 RETURNING *`,
-            [nombre_organizacion, direccion, telefono, historia, logo_url, color_principal, color_secundario, id]
+             SET nombre_organizacion = COALESCE(NULLIF($1, ''), nombre_organizacion),
+                 region = COALESCE(NULLIF($2, ''), region), 
+                 direccion = COALESCE(NULLIF($3, ''), direccion), 
+                 telefono = COALESCE(NULLIF($4, ''), telefono), 
+                 historia = COALESCE(NULLIF($5, ''), historia),
+                 logo_url = COALESCE($6, logo_url), 
+                 color_principal = COALESCE(NULLIF($7, ''), color_principal), 
+                 color_secundario = COALESCE(NULLIF($8, ''), color_secundario)
+             WHERE id = $9 RETURNING *`,
+            [nombre_organizacion, region, direccion, telefono, historia, logo_url, color_principal, color_secundario, id]
         );
 
         if (refugioActualizado.rowCount === 0) {

@@ -456,9 +456,16 @@ export default function DirectorioFundaciones() {
                     </div>
 
                     <div className="pt-8 md:pt-10 px-5 md:px-7 pb-5 md:pb-6">
-                      <h3 className="text-lg md:text-xl font-extrabold text-slate-800 mb-3 truncate">
+                      <h3 className="text-lg md:text-xl font-extrabold text-slate-800 mb-2 truncate">
                         {fundacion.nombre_organizacion}
                       </h3>
+
+                      {/* Descripción / Historia de la fundación */}
+                      {(fundacion.historia || fundacion.descripcion) && (
+                        <p className="text-xs md:text-[13px] text-slate-500 leading-relaxed mb-4 line-clamp-3">
+                          {fundacion.historia || fundacion.descripcion}
+                        </p>
+                      )}
 
                       <div className="space-y-2 text-[11px] md:text-xs font-medium text-slate-600 mb-4 md:mb-6">
                         {fundacion.direccion && (

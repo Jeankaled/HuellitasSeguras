@@ -44,78 +44,105 @@ export default function DirectorioAdoptantes({ onLogout }) {
   const [modalHistorialAbierto, setModalHistorialAbierto] = useState(false);
   const [adoptanteHistorial, setAdoptanteHistorial] = useState(null);
 
-  const obtenerDatos = useCallback(async () => {
+  const consultarAdoptantes = useCallback(async () => {
     const token = localStorage.getItem('token');
     if (!token) {
       navigate('/login');
-      return;
+      return null;
     }
 
+    const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+
+    const [resAdoptantes, resReportes] = await Promise.all([
+      fetch(`${apiBase}/adoptantes`, {
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
+      }),
+      fetch(`${apiBase}/reportes-adoptantes`, {
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
+      }).catch(() => ({ ok: false }))
+    ]);
+
+    if (resAdoptantes.status === 401) {
+      localStorage.removeItem('token');
+      navigate('/login');
+      return null;
+    }
+
+    // Parseo seguro para evitar "Unexpected token '<'" si llega HTML (404 / 500)
+    const textoAdoptantes = await resAdoptantes.text();
+    let dataAdoptantes;
+    try {
+      dataAdoptantes = textoAdoptantes ? JSON.parse(textoAdoptantes) : {};
+    } catch {
+      throw new Error('No se pudo conectar correctamente con el servicio de adoptantes.');
+    }
+
+    if (!resAdoptantes.ok) {
+      throw new Error(dataAdoptantes.error || 'Ocurrió un error al cargar el directorio de adoptantes.');
+    }
+
+    const listaAdoptantes = Array.isArray(dataAdoptantes)
+      ? dataAdoptantes
+      : (dataAdoptantes.datos || dataAdoptantes.data || []);
+
+    let listaReportes = [];
+    if (resReportes && resReportes.ok) {
+      try {
+        const dataRep = await resReportes.json();
+        listaReportes = Array.isArray(dataRep) ? dataRep : (dataRep.datos || []);
+      } catch {
+        listaReportes = [];
+      }
+    }
+
+    return listaAdoptantes.map(adoptante => {
+      const susReportes = listaReportes.filter(r => r.adoptante_rut === adoptante.rut);
+      return { ...adoptante, reportes: susReportes };
+    });
+  }, [navigate]);
+
+  // Para recargar manualmente (botones de reintentar, después de crear un reporte, etc.)
+  const obtenerDatos = useCallback(async () => {
     setLoading(true);
     setError('');
-
     try {
-      const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:3000';
-
-      const [resAdoptantes, resReportes] = await Promise.all([
-        fetch(`${apiBase}/adoptantes`, {
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
-        }),
-        fetch(`${apiBase}/reportes-adoptantes`, {
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` }
-        }).catch(() => ({ ok: false }))
-      ]);
-
-      if (resAdoptantes.status === 401) {
-        localStorage.removeItem('token');
-        navigate('/login');
-        return;
-      }
-
-      // Parseo seguro para evitar "Unexpected token '<'" si llega HTML (404 / 500)
-      const textoAdoptantes = await resAdoptantes.text();
-      let dataAdoptantes = {};
-      try {
-        dataAdoptantes = textoAdoptantes ? JSON.parse(textoAdoptantes) : {};
-      } catch {
-        throw new Error('No se pudo conectar correctamente con el servicio de adoptantes.');
-      }
-
-      if (!resAdoptantes.ok) {
-        throw new Error(dataAdoptantes.error || 'Ocurrió un error al cargar el directorio de adoptantes.');
-      }
-
-      const listaAdoptantes = Array.isArray(dataAdoptantes)
-        ? dataAdoptantes
-        : (dataAdoptantes.datos || dataAdoptantes.data || []);
-
-      let listaReportes = [];
-      if (resReportes && resReportes.ok) {
-        try {
-          const dataRep = await resReportes.json();
-          listaReportes = Array.isArray(dataRep) ? dataRep : (dataRep.datos || []);
-        } catch {
-          listaReportes = [];
-        }
-      }
-
-      const adoptantesConReportes = listaAdoptantes.map(adoptante => {
-        const susReportes = listaReportes.filter(r => r.adoptante_rut === adoptante.rut);
-        return { ...adoptante, reportes: susReportes };
-      });
-
-      setAdoptantes(adoptantesConReportes);
+      const datos = await consultarAdoptantes();
+      if (datos) setAdoptantes(datos);
     } catch (err) {
       console.error('Error al cargar directorio:', err);
       setError(err.message || 'Hubo un problema al cargar la lista de adoptantes.');
     } finally {
       setLoading(false);
     }
-  }, [navigate]);
+  }, [consultarAdoptantes]);
 
+  // Carga inicial al montar la vista
   useEffect(() => {
-    obtenerDatos();
-  }, [obtenerDatos]);
+    let cancelado = false;
+
+    const cargarInicial = async () => {
+      try {
+        const datos = await consultarAdoptantes();
+        if (!cancelado && datos) {
+          setAdoptantes(datos);
+          setError('');
+        }
+      } catch (err) {
+        if (!cancelado) {
+          console.error('Error al cargar directorio:', err);
+          setError(err.message || 'Hubo un problema al cargar la lista de adoptantes.');
+        }
+      } finally {
+        if (!cancelado) setLoading(false);
+      }
+    };
+
+    cargarInicial();
+
+    return () => {
+      cancelado = true;
+    };
+  }, [consultarAdoptantes]);
 
   // Filtrado dinámico
   const adoptantesFiltrados = adoptantes.filter(item => {
@@ -216,9 +243,9 @@ export default function DirectorioAdoptantes({ onLogout }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex overflow-hidden font-sans text-slate-700">
+    <div className="min-h-screen bg-slate-50 flex md:pl-20 overflow-x-clip font-sans text-slate-700">
       {/* SIDEBAR / BOTTOM NAV EN MÓVIL */}
-      <aside className="fixed md:static bottom-0 w-full md:w-20 h-16 md:h-screen bg-white flex md:flex-col items-center justify-around md:justify-start py-2 md:py-8 md:gap-8 border-t md:border-t-0 md:border-r border-slate-200 shadow-[0_-4px_10px_rgba(0,0,0,0.05)] md:shadow-sm z-40 shrink-0">
+      <aside className="fixed bottom-0 left-0 md:top-0 w-full md:w-20 h-16 md:h-screen bg-white flex md:flex-col items-center justify-around md:justify-start py-2 md:py-8 md:gap-8 border-t md:border-t-0 md:border-r border-slate-200 shadow-[0_-4px_10px_rgba(0,0,0,0.05)] md:shadow-sm z-40">
         <div
           onClick={() => navigate('/panel', { state: { vista: 'inicio' } })}
           className="hidden md:flex w-12 h-12 rounded-2xl items-center justify-center text-white shadow-md transition cursor-pointer hover:opacity-90 hover:scale-105"
