@@ -71,8 +71,8 @@ router.get('/catalogo/:refugio_id', async (req, res) => {
         const { refugio_id } = req.params;
 
         const refugioQuery = await db.query(
-            `SELECT id, nombre_organizacion, direccion, telefono, email_contacto, color_principal, color_secundario, logo_url, historia 
-            FROM Refugios WHERE id = $1`,
+            `SELECT id, nombre_organizacion, region, direccion, telefono, email_contacto, color_principal, color_secundario, logo_url, historia 
+             FROM Refugios WHERE id = $1`,
             [refugio_id]
         );
 
