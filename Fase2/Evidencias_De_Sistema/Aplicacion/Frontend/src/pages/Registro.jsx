@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { X, Scale, FileText, Shield, CheckCircle } from 'lucide-react'; // 👈 Importamos iconos para el modal
+import { X, Scale, FileText, Shield, CheckCircle, ChevronDown } from 'lucide-react';
 
 const REGIONES_CHILE = [
   'Arica y Parinacota',
@@ -24,7 +24,7 @@ const REGIONES_CHILE = [
 
 export default function Registro() {
   const navigate = useNavigate();
-  
+
   // Tipo de cuenta: 'adoptante' o 'fundacion'
   const [tipoCuenta, setTipoCuenta] = useState('adoptante');
 
@@ -38,11 +38,11 @@ export default function Registro() {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordError, setPasswordError] = useState('');
 
-  // Estados para los Terminos y Leyes
+  // Estados para los Términos y Leyes
   const [aceptaTerminos, setAceptaTerminos] = useState(false);
   const [aceptaLeyes, setAceptaLeyes] = useState(false);
-  
-  // 👈 NUEVO: Estado para controlar el Modal Legal
+
+  // Estado para controlar el Modal Legal
   const [modalLegal, setModalLegal] = useState({ abierto: false, seccion: 'terminos' });
 
   // Datos Adoptante
@@ -70,13 +70,15 @@ export default function Registro() {
   const handleRutChange = (e) => {
     let value = e.target.value.replace(/[^0-9kK]/g, '').toUpperCase();
     if (value.length === 0) {
-      setRut(''); setRutError(''); return;
+      setRut('');
+      setRutError('');
+      return;
     }
     if (value.length > 9) value = value.slice(0, 9);
     if (value.length > 1) {
       let body = value.slice(0, -1);
       let dv = value.slice(-1);
-      body = body.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      body = body.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
       setRut(`${body}-${dv}`);
     } else {
       setRut(value);
@@ -88,13 +90,15 @@ export default function Registro() {
   const handleRutAdoptanteChange = (e) => {
     let value = e.target.value.replace(/[^0-9kK]/g, '').toUpperCase();
     if (value.length === 0) {
-      setRutAdoptante(''); setRutAdoptanteError(''); return;
+      setRutAdoptante('');
+      setRutAdoptanteError('');
+      return;
     }
     if (value.length > 9) value = value.slice(0, 9);
     if (value.length > 1) {
       let body = value.slice(0, -1);
       let dv = value.slice(-1);
-      body = body.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      body = body.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
       setRutAdoptante(`${body}-${dv}`);
     } else {
       setRutAdoptante(value);
@@ -105,7 +109,7 @@ export default function Registro() {
   // Validación Módulo 11 (RUT chileno real)
   const validateRUT = (rutInput) => {
     if (!rutInput) return false;
-    const cleanRUT = rutInput.replace(/[^0-9K]/ig, '').toUpperCase();
+    const cleanRUT = rutInput.replace(/[^0-9K]/gi, '').toUpperCase();
     if (cleanRUT.length < 8) return false;
     const body = cleanRUT.slice(0, -1);
     const dv = cleanRUT.slice(-1);
@@ -129,7 +133,7 @@ export default function Registro() {
   };
 
   const abrirModalLegal = (seccion, e) => {
-    e.preventDefault(); // Evita que se marque el checkbox al hacer clic en el texto
+    e.preventDefault();
     setModalLegal({ abierto: true, seccion });
   };
 
@@ -182,34 +186,32 @@ export default function Registro() {
         formData.append('color_secundario', colorSecundario);
         if (logo) formData.append('logo', logo);
 
-        const respuesta = await fetch(`${import.meta.env.VITE_API_URL}/refugios`, { 
-          method: 'POST', 
-          body: formData 
+        const respuesta = await fetch(`${import.meta.env.VITE_API_URL}/refugios`, {
+          method: 'POST',
+          body: formData
         });
 
         const data = await respuesta.json();
 
         if (!respuesta.ok) throw new Error(data.error || 'Error al registrar fundación');
 
-        // 1. Limpiamos sesiones anteriores y guardamos la nueva (igual que en adoptante)
         localStorage.removeItem('token');
         localStorage.removeItem('usuario');
 
         if (data.token) {
-           localStorage.setItem('token', data.token);
+          localStorage.setItem('token', data.token);
         }
         if (data.usuario) {
           localStorage.setItem('usuario', JSON.stringify(data.usuario));
         }
 
+        if (data.token) {
           toast.success('¡Fundación creada con éxito! Ingresando a tu panel...', { id: toastId });
-
-          // 2. Cambia '/dashboard' por la ruta exacta que usas en tu App.jsx
           setTimeout(() => navigate('/dashboard'), 1500);
-
-        toast.success('¡Fundación y Administrador creados con éxito! Redirigiendo...', { id: toastId });
-        setTimeout(() => navigate('/login'), 1500);
-
+        } else {
+          toast.success('¡Fundación y Administrador creados con éxito! Redirigiendo...', { id: toastId });
+          setTimeout(() => navigate('/login'), 1500);
+        }
       } else {
         const adoptanteData = {
           nombre_completo: `${nombreAdoptante} ${apellidoAdoptante}`,
@@ -221,16 +223,16 @@ export default function Registro() {
           direccion: direccionAdoptante
         };
 
-        const respuesta = await fetch(`${import.meta.env.VITE_API_URL}/adoptantes`, { 
-          method: 'POST', 
+        const respuesta = await fetch(`${import.meta.env.VITE_API_URL}/adoptantes`, {
+          method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(adoptanteData) 
+          body: JSON.stringify(adoptanteData)
         });
 
         const data = await respuesta.json();
 
         if (!respuesta.ok) throw new Error(data.error || 'Hubo un error al registrar el adoptante');
-        
+
         localStorage.removeItem('token');
         localStorage.removeItem('usuario');
 
@@ -244,7 +246,6 @@ export default function Registro() {
         toast.success('¡Cuenta de adoptante creada con éxito! Configurando preferencias...', { id: toastId });
         setTimeout(() => navigate('/preferencias-adoptante'), 1500);
       }
-
     } catch (error) {
       console.error('Error al registrar:', error);
       toast.error(error.message, { id: toastId });
@@ -254,13 +255,12 @@ export default function Registro() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6 font-sans text-slate-700 relative overflow-hidden">
-      
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-3 sm:p-6 font-sans text-slate-700 relative overflow-x-hidden">
       {/* 🏛️ MODAL LEGAL DINÁMICO */}
       {modalLegal.abierto && (
         <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 animate-fadeIn">
           <div className="bg-white rounded-3xl w-full max-w-xl max-h-[85vh] flex flex-col shadow-2xl relative">
-            <button 
+            <button
               onClick={() => setModalLegal({ abierto: false, seccion: 'terminos' })}
               className="absolute right-5 top-5 p-2 bg-slate-100 text-slate-500 rounded-full hover:bg-slate-200 transition"
             >
@@ -276,7 +276,6 @@ export default function Registro() {
             </div>
 
             <div className="p-6 md:p-8 overflow-y-auto space-y-8 custom-scrollbar">
-              
               {/* Sección Términos y Datos */}
               <div className={modalLegal.seccion === 'terminos' ? 'opacity-100' : 'opacity-60'}>
                 <div className="flex items-center gap-2 mb-3 text-pink-500">
@@ -284,9 +283,15 @@ export default function Registro() {
                   <h3 className="font-bold text-slate-800 text-lg">Términos de Uso y Privacidad</h3>
                 </div>
                 <ul className="space-y-3 text-sm text-slate-600 bg-slate-50 p-5 rounded-2xl">
-                  <li><strong>Uso de la Plataforma:</strong> Huellita Segura actúa como intermediario tecnológico. Toda información proporcionada debe ser verídica.</li>
-                  <li><strong>Ley 19.628 (Protección de Datos):</strong> Tus datos personales (RUT, dirección, ingresos) son encriptados y compartidos <span className="underline">únicamente</span> con la fundación al momento de postular.</li>
-                  <li><strong>Ley 21.719 (Ciberseguridad):</strong> Implementamos estándares de seguridad para evitar accesos no autorizados a tu información.</li>
+                  <li>
+                    <strong>Uso de la Plataforma:</strong> Huellita Segura actúa como intermediario tecnológico. Toda información proporcionada debe ser verídica.
+                  </li>
+                  <li>
+                    <strong>Ley 19.628 (Protección de Datos):</strong> Tus datos personales (RUT, dirección, ingresos) son encriptados y compartidos <span className="underline">únicamente</span> con la fundación al momento de postular.
+                  </li>
+                  <li>
+                    <strong>Ley 21.719 (Ciberseguridad):</strong> Implementamos estándares de seguridad para evitar accesos no autorizados a tu información.
+                  </li>
                 </ul>
               </div>
 
@@ -297,16 +302,21 @@ export default function Registro() {
                   <h3 className="font-bold text-slate-800 text-lg">Legislación Vigente</h3>
                 </div>
                 <ul className="space-y-3 text-sm text-slate-600 bg-slate-50 p-5 rounded-2xl">
-                  <li><strong>Ley 21.020 (Tenencia Responsable):</strong> Conocida como "Ley Cholito". Obliga a registrar a la mascota, proporcionarle alimento, hogar y buen trato, además de cuidados veterinarios indispensables y no someterla a sufrimientos.</li>
-                  <li><strong>Prohibición de Abandono:</strong> El abandono animal es considerado maltrato y sancionado penalmente bajo el Código Penal.</li>
-                  <li><strong>Ley 19.799 (Documentos Electrónicos):</strong> Al marcar las casillas de aceptación y al firmar un contrato de adopción digital en esta plataforma, reconoces su total validez jurídica y legal como si fuera un documento físico.</li>
+                  <li>
+                    <strong>Ley 21.020 (Tenencia Responsable):</strong> Conocida como &quot;Ley Cholito&quot;. Obliga a registrar a la mascota, proporcionarle alimento, hogar y buen trato, además de cuidados veterinarios indispensables y no someterla a sufrimientos.
+                  </li>
+                  <li>
+                    <strong>Prohibición de Abandono:</strong> El abandono animal es considerado maltrato y sancionado penalmente bajo el Código Penal.
+                  </li>
+                  <li>
+                    <strong>Ley 19.799 (Documentos Electrónicos):</strong> Al marcar las casillas de aceptación y al firmar un contrato de adopción digital en esta plataforma, reconoces su total validez jurídica y legal como si fuera un documento físico.
+                  </li>
                 </ul>
               </div>
-
             </div>
 
             <div className="p-6 border-t border-slate-100 shrink-0 bg-slate-50 rounded-b-3xl">
-              <button 
+              <button
                 onClick={() => setModalLegal({ abierto: false, seccion: 'terminos' })}
                 className="w-full py-3.5 bg-pink-500 hover:bg-pink-600 text-white font-bold rounded-xl transition shadow-md flex items-center justify-center gap-2"
               >
@@ -318,36 +328,45 @@ export default function Registro() {
       )}
 
       <div className="max-w-6xl w-full bg-white rounded-3xl shadow-xl overflow-hidden flex flex-col lg:flex-row min-h-150">
-        
-        <div className="w-full lg:w-3/5 p-8 lg:p-12 overflow-y-auto max-h-[90vh]">
-          <div className="flex justify-between items-center mb-8">
+        <div className="w-full lg:w-3/5 p-5 sm:p-8 lg:p-12 lg:overflow-y-auto lg:max-h-[90vh]">
+          <div className="flex justify-between items-center mb-6 sm:mb-8">
             <div className="flex items-center gap-2">
               <span className="text-pink-400 text-2xl">🐾</span>
-              <h1 className="text-2xl font-bold text-slate-800">Huellita Segura</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-800">Huellita Segura</h1>
             </div>
             <Link to="/login" className="text-sm text-pink-400 hover:underline font-medium">
               Ya tengo cuenta
             </Link>
           </div>
 
-          <div className="flex p-1 bg-slate-100 rounded-xl mb-8">
-            <button 
+          <div className="flex p-1 bg-slate-100 rounded-xl mb-6 sm:mb-8">
+            <button
               type="button"
-              onClick={() => { setTipoCuenta('adoptante'); setPasswordError(''); setRutError(''); setRutAdoptanteError(''); }}
+              onClick={() => {
+                setTipoCuenta('adoptante');
+                setPasswordError('');
+                setRutError('');
+                setRutAdoptanteError('');
+              }}
               className={`flex-1 py-3 text-sm font-bold rounded-lg transition-all ${
-                tipoCuenta === 'adoptante' 
-                  ? 'bg-white shadow-sm text-pink-500' 
+                tipoCuenta === 'adoptante'
+                  ? 'bg-white shadow-sm text-pink-500'
                   : 'text-slate-500 hover:text-slate-700'
               }`}
             >
               Quiero Adoptar
             </button>
-            <button 
+            <button
               type="button"
-              onClick={() => { setTipoCuenta('fundacion'); setPasswordError(''); setRutError(''); setRutAdoptanteError(''); }}
+              onClick={() => {
+                setTipoCuenta('fundacion');
+                setPasswordError('');
+                setRutError('');
+                setRutAdoptanteError('');
+              }}
               className={`flex-1 py-3 text-sm font-bold rounded-lg transition-all ${
-                tipoCuenta === 'fundacion' 
-                  ? 'bg-white shadow-sm text-pink-500' 
+                tipoCuenta === 'fundacion'
+                  ? 'bg-white shadow-sm text-pink-500'
                   : 'text-slate-500 hover:text-slate-700'
               }`}
             >
@@ -360,39 +379,65 @@ export default function Registro() {
               <div className="animate-fadeIn">
                 <h2 className="text-lg font-semibold text-slate-700 mb-4 border-b pb-2">Tus Datos Personales</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <input 
-                    type="text" placeholder="👤 Nombre" 
-                    value={nombreAdoptante} onChange={(e) => setNombreAdoptante(e.target.value)}
-                    className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm" required
+                  <input
+                    type="text"
+                    placeholder="👤 Nombre"
+                    value={nombreAdoptante}
+                    onChange={(e) => setNombreAdoptante(e.target.value)}
+                    className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-base sm:text-sm"
+                    required
                   />
-                  <input 
-                    type="text" placeholder="👤 Apellido" 
-                    value={apellidoAdoptante} onChange={(e) => setApellidoAdoptante(e.target.value)}
-                    className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm" required
+                  <input
+                    type="text"
+                    placeholder="👤 Apellido"
+                    value={apellidoAdoptante}
+                    onChange={(e) => setApellidoAdoptante(e.target.value)}
+                    className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-base sm:text-sm"
+                    required
                   />
-                  
+
                   <div className="w-full md:col-span-2">
-                    <input 
-                      type="text" placeholder="📄 RUT (Ej. 12.345.678-9)" 
-                      value={rutAdoptante} onChange={handleRutAdoptanteChange}
-                      className={`w-full p-3 border ${rutAdoptanteError ? 'border-red-400 focus:border-red-500' : 'border-slate-200 focus:border-pink-300'} rounded-xl outline-none text-sm transition-colors`} required
+                    <input
+                      type="text"
+                      placeholder="📄 RUT (Ej. 12.345.678-9)"
+                      value={rutAdoptante}
+                      onChange={handleRutAdoptanteChange}
+                      className={`w-full p-3 border ${
+                        rutAdoptanteError
+                          ? 'border-red-400 focus:border-red-500'
+                          : 'border-slate-200 focus:border-pink-300'
+                      } rounded-xl outline-none text-base sm:text-sm transition-colors`}
+                      required
                     />
                     {rutAdoptanteError && (
                       <p className="text-red-500 text-xs ml-1 mt-1 font-medium">{rutAdoptanteError}</p>
                     )}
                   </div>
 
-                  <input 
-                    type="email" placeholder="✉️ Correo Electrónico" 
-                    value={correo} onChange={(e) => setCorreo(e.target.value)}
-                    className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm md:col-span-2" required
+                  <input
+                    type="email"
+                    placeholder="✉️ Correo Electrónico"
+                    value={correo}
+                    onChange={(e) => setCorreo(e.target.value)}
+                    className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-base sm:text-sm md:col-span-2"
+                    required
                   />
-                  
+
                   <div className="relative w-full">
-                    <input 
-                      type={showPassword ? "text" : "password"} placeholder="🔒 Contraseña" 
-                      value={password} onChange={(e) => { setPassword(e.target.value); setPasswordError(''); }}
-                      className={`w-full p-3 border ${passwordError ? 'border-red-400 focus:border-red-500' : 'border-slate-200 focus:border-pink-300'} rounded-xl outline-none text-sm`} required
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder="🔒 Contraseña"
+                      value={password}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        setPasswordError('');
+                      }}
+                      className={`w-full p-3 pr-10 border ${
+                        passwordError
+                          ? 'border-red-400 focus:border-red-500'
+                          : 'border-slate-200 focus:border-pink-300'
+                      } rounded-xl outline-none text-base sm:text-sm`}
+                      required
                     />
                     <button
                       type="button"
@@ -400,18 +445,28 @@ export default function Registro() {
                       className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-pink-400 focus:outline-none transition-colors"
                     >
                       {showPassword ? (
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" /><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" /><line x1="2" x2="22" y1="2" y2="22" /></svg>
                       ) : (
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
                       )}
                     </button>
                   </div>
 
                   <div className="relative w-full">
-                    <input 
-                      type={showConfirmPassword ? "text" : "password"} placeholder="🔒 Confirmar Contraseña" 
-                      value={confirmPassword} onChange={(e) => { setConfirmPassword(e.target.value); setPasswordError(''); }}
-                      className={`w-full p-3 border ${passwordError ? 'border-red-400 focus:border-red-500' : 'border-slate-200 focus:border-pink-300'} rounded-xl outline-none text-sm`} required
+                    <input
+                      type={showConfirmPassword ? 'text' : 'password'}
+                      placeholder="🔒 Confirmar Contraseña"
+                      value={confirmPassword}
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value);
+                        setPasswordError('');
+                      }}
+                      className={`w-full p-3 pr-10 border ${
+                        passwordError
+                          ? 'border-red-400 focus:border-red-500'
+                          : 'border-slate-200 focus:border-pink-300'
+                      } rounded-xl outline-none text-base sm:text-sm`}
+                      required
                     />
                     <button
                       type="button"
@@ -419,9 +474,9 @@ export default function Registro() {
                       className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-pink-400 focus:outline-none transition-colors"
                     >
                       {showConfirmPassword ? (
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" /><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" /><line x1="2" x2="22" y1="2" y2="22" /></svg>
                       ) : (
-                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
                       )}
                     </button>
                   </div>
@@ -432,30 +487,39 @@ export default function Registro() {
                     </div>
                   )}
 
-                  <input 
-                    type="text" placeholder="📱 Teléfono (Opcional)" 
-                    value={telefono} onChange={(e) => setTelefono(e.target.value)}
-                    className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm"
+                  <input
+                    type="tel"
+                    placeholder="📱 Teléfono (Opcional)"
+                    value={telefono}
+                    onChange={(e) => setTelefono(e.target.value)}
+                    className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-base sm:text-sm"
                   />
 
-                  <select
-                    value={region}
-                    onChange={(e) => setRegion(e.target.value)}
-                    className={`w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm bg-white ${region ? 'text-slate-700' : 'text-slate-400'}`}
-                    required
-                  >
-                    <option value="" disabled>🗺️ Selecciona tu Región</option>
-                    {REGIONES_CHILE.map((reg) => (
-                      <option key={reg} value={reg} className="text-slate-700">
-                        {reg}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="relative w-full min-w-0">
+                    <select
+                      value={region}
+                      onChange={(e) => setRegion(e.target.value)}
+                      className={`w-full min-w-0 max-w-full p-3 pr-10 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-base sm:text-sm bg-white appearance-none truncate leading-normal ${
+                        region ? 'text-slate-700' : 'text-slate-400'
+                      }`}
+                      required
+                    >
+                      <option value="" disabled>🗺️ Selecciona tu Región</option>
+                      {REGIONES_CHILE.map((reg) => (
+                        <option key={reg} value={reg} className="text-slate-700">
+                          {reg}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+                  </div>
 
-                  <input 
-                    type="text" placeholder="📍 Dirección (Ej. Av. Libertador 123)" 
-                    value={direccionAdoptante} onChange={(e) => setDireccionAdoptante(e.target.value)}
-                    className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm md:col-span-2"
+                  <input
+                    type="text"
+                    placeholder="📍 Dirección (Ej. Av. Libertador 123)"
+                    value={direccionAdoptante}
+                    onChange={(e) => setDireccionAdoptante(e.target.value)}
+                    className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-base sm:text-sm md:col-span-2"
                   />
                 </div>
               </div>
@@ -466,34 +530,57 @@ export default function Registro() {
                 <div>
                   <h2 className="text-lg font-semibold text-slate-700 mb-4 border-b pb-2">Datos de la Organización</h2>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <input 
-                      type="text" placeholder="🏢 Nombre (Ej. Refugio Esperanza)" 
-                      value={nombreOrg} onChange={(e) => setNombreOrg(e.target.value)}
-                      className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm" required
+                    <input
+                      type="text"
+                      placeholder="🏢 Nombre (Ej. Refugio Esperanza)"
+                      value={nombreOrg}
+                      onChange={(e) => setNombreOrg(e.target.value)}
+                      className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-base sm:text-sm"
+                      required
                     />
-                    
+
                     <div className="w-full">
-                      <input 
-                        type="text" placeholder="📄 RUT Organización" 
-                        value={rut} onChange={handleRutChange}
-                        className={`w-full p-3 border ${rutError ? 'border-red-400 focus:border-red-500' : 'border-slate-200 focus:border-pink-300'} rounded-xl outline-none text-sm transition-colors`} required
+                      <input
+                        type="text"
+                        placeholder="📄 RUT Organización"
+                        value={rut}
+                        onChange={handleRutChange}
+                        className={`w-full p-3 border ${
+                          rutError
+                            ? 'border-red-400 focus:border-red-500'
+                            : 'border-slate-200 focus:border-pink-300'
+                        } rounded-xl outline-none text-base sm:text-sm transition-colors`}
+                        required
                       />
                       {rutError && (
                         <p className="text-red-500 text-xs ml-1 mt-1 font-medium">{rutError}</p>
                       )}
                     </div>
 
-                    <input 
-                      type="email" placeholder="✉️ Correo del Administrador" 
-                      value={correo} onChange={(e) => setCorreo(e.target.value)}
-                      className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm md:col-span-2" required
+                    <input
+                      type="email"
+                      placeholder="✉️ Correo del Administrador"
+                      value={correo}
+                      onChange={(e) => setCorreo(e.target.value)}
+                      className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-base sm:text-sm md:col-span-2"
+                      required
                     />
-                    
+
                     <div className="relative w-full">
-                      <input 
-                        type={showPassword ? "text" : "password"} placeholder="🔒 Contraseña Segura" 
-                        value={password} onChange={(e) => { setPassword(e.target.value); setPasswordError(''); }}
-                        className={`w-full p-3 border ${passwordError ? 'border-red-400 focus:border-red-500' : 'border-slate-200 focus:border-pink-300'} rounded-xl outline-none text-sm`} required
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        placeholder="🔒 Contraseña Segura"
+                        value={password}
+                        onChange={(e) => {
+                          setPassword(e.target.value);
+                          setPasswordError('');
+                        }}
+                        className={`w-full p-3 pr-10 border ${
+                          passwordError
+                            ? 'border-red-400 focus:border-red-500'
+                            : 'border-slate-200 focus:border-pink-300'
+                        } rounded-xl outline-none text-base sm:text-sm`}
+                        required
                       />
                       <button
                         type="button"
@@ -501,18 +588,28 @@ export default function Registro() {
                         className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-pink-400 focus:outline-none transition-colors"
                       >
                         {showPassword ? (
-                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" /><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" /><line x1="2" x2="22" y1="2" y2="22" /></svg>
                         ) : (
-                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
                         )}
                       </button>
                     </div>
 
                     <div className="relative w-full">
-                      <input 
-                        type={showConfirmPassword ? "text" : "password"} placeholder="🔒 Confirmar Contraseña" 
-                        value={confirmPassword} onChange={(e) => { setConfirmPassword(e.target.value); setPasswordError(''); }}
-                        className={`w-full p-3 border ${passwordError ? 'border-red-400 focus:border-red-500' : 'border-slate-200 focus:border-pink-300'} rounded-xl outline-none text-sm`} required
+                      <input
+                        type={showConfirmPassword ? 'text' : 'password'}
+                        placeholder="🔒 Confirmar Contraseña"
+                        value={confirmPassword}
+                        onChange={(e) => {
+                          setConfirmPassword(e.target.value);
+                          setPasswordError('');
+                        }}
+                        className={`w-full p-3 pr-10 border ${
+                          passwordError
+                            ? 'border-red-400 focus:border-red-500'
+                            : 'border-slate-200 focus:border-pink-300'
+                        } rounded-xl outline-none text-base sm:text-sm`}
+                        required
                       />
                       <button
                         type="button"
@@ -520,9 +617,9 @@ export default function Registro() {
                         className="absolute right-3 top-1/2 transform -translate-y-1/2 text-slate-400 hover:text-pink-400 focus:outline-none transition-colors"
                       >
                         {showConfirmPassword ? (
-                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" x2="22" y1="2" y2="22"/></svg>
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" /><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" /><line x1="2" x2="22" y1="2" y2="22" /></svg>
                         ) : (
-                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" /></svg>
                         )}
                       </button>
                     </div>
@@ -533,30 +630,41 @@ export default function Registro() {
                       </div>
                     )}
 
-                    <input 
-                      type="text" placeholder="📞 Teléfono de Contacto" 
-                      value={telefono} onChange={(e) => setTelefono(e.target.value)}
-                      className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm" required
+                    <input
+                      type="tel"
+                      placeholder="📞 Teléfono de Contacto"
+                      value={telefono}
+                      onChange={(e) => setTelefono(e.target.value)}
+                      className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-base sm:text-sm"
+                      required
                     />
 
-                    <select
-                      value={region}
-                      onChange={(e) => setRegion(e.target.value)}
-                      className={`w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm bg-white ${region ? 'text-slate-700' : 'text-slate-400'}`}
-                      required
-                    >
-                      <option value="" disabled>🗺️ Región de la Fundación</option>
-                      {REGIONES_CHILE.map((reg) => (
-                        <option key={reg} value={reg} className="text-slate-700">
-                          {reg}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="relative w-full min-w-0">
+                      <select
+                        value={region}
+                        onChange={(e) => setRegion(e.target.value)}
+                        className={`w-full min-w-0 max-w-full p-3 pr-10 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-base sm:text-sm bg-white appearance-none truncate leading-normal ${
+                          region ? 'text-slate-700' : 'text-slate-400'
+                        }`}
+                        required
+                      >
+                        <option value="" disabled>🗺️ Región de la Fundación</option>
+                        {REGIONES_CHILE.map((reg) => (
+                          <option key={reg} value={reg} className="text-slate-700">
+                            {reg}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-slate-400 pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2" />
+                    </div>
 
-                    <input 
-                      type="text" placeholder="📍 Dirección Física" 
-                      value={direccion} onChange={(e) => setDireccion(e.target.value)}
-                      className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-sm md:col-span-2" required
+                    <input
+                      type="text"
+                      placeholder="📍 Dirección Física"
+                      value={direccion}
+                      onChange={(e) => setDireccion(e.target.value)}
+                      className="w-full p-3 border border-slate-200 rounded-xl outline-none focus:border-pink-300 text-base sm:text-sm md:col-span-2"
+                      required
                     />
                   </div>
                 </div>
@@ -566,8 +674,10 @@ export default function Registro() {
                   <div className="mb-4">
                     <label className="block text-sm text-slate-600 mb-2">Logo Corporativo</label>
                     <div className="border-2 border-dashed border-slate-300 rounded-2xl p-6 text-center hover:bg-slate-50 transition-colors relative overflow-hidden flex flex-col items-center justify-center min-h-[120px]">
-                      <input 
-                        type="file" accept="image/*" onChange={handleLogoUpload}
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleLogoUpload}
                         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                       />
                       {logoPreview ? (
@@ -586,18 +696,28 @@ export default function Registro() {
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                     <div>
                       <label className="block text-sm text-slate-600 mb-2">Color Principal</label>
                       <div className="flex items-center gap-3 border border-slate-200 rounded-xl p-2">
-                        <input type="color" value={colorPrincipal} onChange={(e) => setColorPrincipal(e.target.value)} className="w-8 h-8 rounded cursor-pointer border-0 p-0" />
+                        <input
+                          type="color"
+                          value={colorPrincipal}
+                          onChange={(e) => setColorPrincipal(e.target.value)}
+                          className="w-8 h-8 rounded cursor-pointer border-0 p-0"
+                        />
                         <span className="text-sm text-slate-500 uppercase">{colorPrincipal}</span>
                       </div>
                     </div>
                     <div>
                       <label className="block text-sm text-slate-600 mb-2">Color Secundario</label>
                       <div className="flex items-center gap-3 border border-slate-200 rounded-xl p-2">
-                        <input type="color" value={colorSecundario} onChange={(e) => setColorSecundario(e.target.value)} className="w-8 h-8 rounded cursor-pointer border-0 p-0" />
+                        <input
+                          type="color"
+                          value={colorSecundario}
+                          onChange={(e) => setColorSecundario(e.target.value)}
+                          className="w-8 h-8 rounded cursor-pointer border-0 p-0"
+                        />
                         <span className="text-sm text-slate-500 uppercase">{colorSecundario}</span>
                       </div>
                     </div>
