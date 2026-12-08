@@ -1,0 +1,92 @@
+﻿
+> backend@1.0.0 test
+> jest --runInBand --forceExit --no-color
+
+node.exe : PASS test/seguridad/seguridad_multitenant.sec.test.js
+En línea: 1 Carácter: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (PASS test/segur...ant.sec.test.js:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  ÔùÅ Console
+
+    console.log
+      Ôùç injected env (10) from .env // tip: Ôîÿ suppress logs { quiet: true }
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+    console.log
+      Ôùç injected env (0) from .env // tip: Ôîÿ override existing { override: true }
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+    console.log
+      Ôùç injected env (0) from .env // tip: Ôîÿ custom filepath { path: '/custom/path/.env' }
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+    console.log
+      Ôùç injected env (0) from .env // tip: Ôîü auth for agents [www.vestauth.com]
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+    console.log
+      Ôùç injected env (0) from .env // tip: Ôîÿ multiple files { path: ['.env.local', '.env'] }
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+    console.log
+       Conexi├│n exitosa a PostgreSQL (Docker)
+
+      at log (db.js:15:25)
+
+PASS test/integracion/api_flujo_adopcion.int.test.js
+  ÔùÅ Console
+
+    console.log
+      Ôùç injected env (10) from .env // tip: Ôùê secrets for agents [www.dotenvx.com]
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+    console.log
+      Ôùç injected env (0) from .env // tip: Ôîÿ multiple files { path: ['.env.local', '.env'] }
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+    console.log
+      Ôùç injected env (0) from .env // tip: Ôîÿ suppress logs { quiet: true }
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+    console.log
+      Ôùç injected env (0) from .env // tip: Ôîÿ enable debugging { debug: true }
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+    console.log
+      Ôùç injected env (0) from .env // tip: Ôîü auth for agents [www.vestauth.com]
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+    console.log
+       Conexi├│n exitosa a PostgreSQL (Docker)
+
+      at log (db.js:15:25)
+
+PASS test/unitarias/verificarToken.test.js
+  ÔùÅ Console
+
+    console.log
+      Ôùç injected env (9) from .env // tip: Ôîü auth for agents [www.vestauth.com]
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+PASS test/unitarias/reglasNegocio.test.js
+
+Test Suites: 4 passed, 4 total
+Tests:       16 passed, 16 total
+Snapshots:   0 total
+Time:        1.411 s, estimated 2 s
+Ran all test suites.
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

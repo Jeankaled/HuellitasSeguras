@@ -1,0 +1,53 @@
+﻿
+> backend@1.0.0 test:integracion
+> jest test/integracion --runInBand --forceExit --no-color
+
+  console.log
+    Ôùç injected env (10) from .env // tip: Ôîÿ multiple files { path: ['.env.local', '.env'] }
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+  console.log
+    Ôùç injected env (0) from .env // tip: Ôîü auth for agents [www.vestauth.com]
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+  console.log
+    Ôùç injected env (0) from .env // tip: Ôîÿ multiple files { path: ['.env.local', '.env'] }
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+  console.log
+    Ôùç injected env (0) from .env // tip: Ôîÿ override existing { override: true }
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+  console.log
+    Ôùç injected env (0) from .env // tip: Ôîÿ custom filepath { path: '/custom/path/.env' }
+
+      at _log (node_modules/dotenv/lib/main.js:131:11)
+
+  console.log
+     Conexi├│n exitosa a PostgreSQL (Docker)
+
+      at log (db.js:15:25)
+
+node.exe : PASS test/integracion/api_flujo_adopcion.int.test.js
+En línea: 1 Carácter: 1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (PASS test/integ...ion.int.test.js:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+  Pruebas de Integraci├│n - API REST y PostgreSQL
+    ÔêÜ CP-INT-01: GET / verifica estado activo del servidor Backend (20 ms)
+    ÔêÜ CP-INT-02: POST /login autentica usuario en PostgreSQL y entrega JWT + identidad visual (88 ms)
+    ÔêÜ CP-INT-03: GET /animales retorna cat├ílogo filtrado desde PostgreSQL para el refugio autenticado (13 ms)
+    ÔêÜ CP-INT-04: GET /fichas-clinicas y GET /contratos integran correctamente con la BD (19 ms)
+
+Test Suites: 1 passed, 1 total
+Tests:       4 passed, 4 total
+Snapshots:   0 total
+Time:        0.715 s, estimated 1 s
+Ran all test suites matching test/integracion.
+Force exiting Jest: Have you considered using `--detectOpenHandles` to detect async operations that kept running after all tests finished?

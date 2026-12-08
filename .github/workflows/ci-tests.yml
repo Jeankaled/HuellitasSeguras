@@ -1,0 +1,31 @@
+name: Pruebas Automatizadas (CI)
+
+on:
+  push:
+    branches: [ develop, main ]
+  pull_request:
+    branches: [ develop, main ]
+
+jobs:
+  pruebas-unitarias:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar dependencias y ejecutar Pruebas Unitarias Backend
+        working-directory: Fase2/Evidencias_De_Sistema/Aplicacion/Backend
+        run: |
+          npm install
+          npm run test:unitarias
+
+      - name: Instalar dependencias y ejecutar Pruebas Unitarias Frontend
+        working-directory: Fase2/Evidencias_De_Sistema/Aplicacion/Frontend
+        run: |
+          npm install
+          npm test

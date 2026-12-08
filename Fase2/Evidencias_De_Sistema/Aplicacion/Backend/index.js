@@ -6,6 +6,7 @@ const rateLimit = require('express-rate-limit');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+app.set('trust proxy', 1);
 
 
 const limitadorGeneral = rateLimit({
@@ -86,6 +87,10 @@ app.use((err, req, res, next) => {
     next();
 });
 
-app.listen(PORT, () => {
-    console.log(` Servidor ejecutándose en http://localhost:${PORT}`);
-});
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(` Servidor ejecutándose en http://localhost:${PORT}`);
+    });
+}
+
+module.exports = app;

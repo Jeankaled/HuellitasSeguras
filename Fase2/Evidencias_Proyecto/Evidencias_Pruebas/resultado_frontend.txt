@@ -1,0 +1,16 @@
+﻿
+> frontend@0.0.0 test
+> vitest run --reporter=verbose --no-color
+
+
+ RUN  v5.1.2 C:/GitHub/HuellitasSeguras/Fase2/Evidencias_De_Sistema/Aplicacion/Frontend
+
+ Ô£ô test/unitarias/validacionesFrontend.test.js > Pruebas Unitarias Frontend - Huellita Segura (React/Vite) > CP-FE-01: Acepta RUT chileno v├ílido con puntos y gui├│n (KYC Adoptante) 2ms
+ Ô£ô test/unitarias/validacionesFrontend.test.js > Pruebas Unitarias Frontend - Huellita Segura (React/Vite) > CP-FE-02: Rechaza RUT con d├¡gito verificador adulterado o vac├¡o 0ms
+ Ô£ô test/unitarias/validacionesFrontend.test.js > Pruebas Unitarias Frontend - Huellita Segura (React/Vite) > CP-FE-03: Concatena VITE_API_URL a rutas relativas de /uploads y respeta URLs externas 0ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  19:36:19
+   Duration  242ms (import 44%, transform 23%, worker 18%, tests 14%, environment 1%)
+
