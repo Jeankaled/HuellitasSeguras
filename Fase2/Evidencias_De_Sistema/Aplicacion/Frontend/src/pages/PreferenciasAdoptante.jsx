@@ -64,10 +64,10 @@ export default function PreferenciasAdoptante() {
       );
 
       // replace: true elimina Preferencias del historial para no volver atrás a esta pantalla
-      navigate('/perfil-adoptante', { replace: true });
+      navigate('/fundaciones', { replace: true });
     } catch (err) {
       console.error('Error al guardar preferencia:', err);
-      navigate('/perfil-adoptante', { replace: true });
+      navigate('/fundaciones', { replace: true });
     } finally {
       setCargando(false);
     }
@@ -141,7 +141,7 @@ export default function PreferenciasAdoptante() {
 
           <button
             type="button"
-            onClick={() => navigate('/perfil-adoptante', { replace: true })}
+            onClick={() => navigate('/fundaciones', { replace: true })}
             className="text-xs font-semibold text-slate-400 hover:text-slate-600 transition pt-2 cursor-pointer"
           >
             Omitir por ahora
