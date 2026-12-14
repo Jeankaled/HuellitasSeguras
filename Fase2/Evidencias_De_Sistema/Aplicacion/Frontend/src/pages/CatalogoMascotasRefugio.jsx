@@ -353,17 +353,31 @@ export default function CatalogoMascotasRefugio() {
           <div className="bg-white w-full max-w-3xl rounded-t-3xl sm:rounded-[2.5rem] shadow-2xl overflow-hidden border border-pink-100 transform transition-all flex flex-col max-h-[90vh] sm:max-h-[90vh] mt-12 sm:mt-0 animate-slide-up sm:animate-none">
             
             {/* CABECERA DEL MODAL */}
-            <div className="relative h-56 md:h-72 bg-pink-100 shrink-0">
+            <div className="relative h-64 md:h-80 bg-slate-900 shrink-0 overflow-hidden">
               {animalSeleccionado.foto_url || animalSeleccionado.foto ? (
-                <img 
-                  src={
-                    (animalSeleccionado.foto_url || animalSeleccionado.foto).startsWith('http') 
-                      ? (animalSeleccionado.foto_url || animalSeleccionado.foto) 
-                      : `${apiBase}${animalSeleccionado.foto_url || animalSeleccionado.foto}`
-                  } 
-                  alt={animalSeleccionado.nombre}
-                  className="w-full h-full object-cover"
-                />
+                <>
+                  {/* Fondo difuminado para rellenar los costados */}
+                  <img
+                    src={
+                      (animalSeleccionado.foto_url || animalSeleccionado.foto).startsWith('http')
+                        ? (animalSeleccionado.foto_url || animalSeleccionado.foto)
+                        : `${apiBase}${animalSeleccionado.foto_url || animalSeleccionado.foto}`
+                    }
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-60 brightness-75"
+                  />
+                  {/* Foto completa sin recortes */}
+                  <img
+                    src={
+                      (animalSeleccionado.foto_url || animalSeleccionado.foto).startsWith('http')
+                        ? (animalSeleccionado.foto_url || animalSeleccionado.foto)
+                        : `${apiBase}${animalSeleccionado.foto_url || animalSeleccionado.foto}`
+                    }
+                    alt={animalSeleccionado.nombre}
+                    className="relative z-10 w-full h-full object-contain"
+                  />
+                </>
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center bg-slate-100 text-slate-400">
                   <span className="text-5xl md:text-6xl mb-2">🐾</span>
@@ -371,13 +385,13 @@ export default function CatalogoMascotasRefugio() {
                 </div>
               )}
 
-              <button 
+              <button
                 onClick={cerrarModal}
-                className="absolute top-3 right-3 md:top-4 md:right-4 w-8 h-8 md:w-10 md:h-10 bg-white/80 backdrop-blur-md rounded-full text-slate-700 font-extrabold flex items-center justify-center hover:bg-white shadow-lg transition text-xs md:text-base z-10"
+                className="absolute top-3 right-3 md:top-4 md:right-4 w-8 h-8 md:w-10 md:h-10 bg-white/85 backdrop-blur-md rounded-full text-slate-700 font-extrabold flex items-center justify-center hover:bg-white shadow-lg transition text-xs md:text-base z-20"
               >
                 ✕
               </button>
-              <div className="absolute bottom-3 left-3 md:bottom-4 md:left-4 bg-white/90 backdrop-blur-md px-4 md:px-5 py-2 md:py-2.5 rounded-xl md:rounded-2xl shadow-sm max-w-[85%]">
+              <div className="absolute bottom-3 left-3 md:bottom-4 md:left-4 bg-white/90 backdrop-blur-md px-4 md:px-5 py-2 md:py-2.5 rounded-xl md:rounded-2xl shadow-sm max-w-[85%] z-20">
                 <h2 className="text-xl md:text-2xl font-extrabold text-slate-800 truncate">{animalSeleccionado.nombre}</h2>
                 <p className="text-[10px] md:text-xs font-bold text-pink-600 truncate">{animalSeleccionado.especie} • {animalSeleccionado.raza || 'Mestizo'}</p>
               </div>

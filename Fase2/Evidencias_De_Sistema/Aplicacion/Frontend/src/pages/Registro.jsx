@@ -222,20 +222,24 @@ export default function Registro() {
         localStorage.removeItem('token');
         localStorage.removeItem('usuario');
 
+        const usuarioFallback = {
+          nombre_completo: `${nombreAdoptante} ${apellidoAdoptante}`,
+          rut: rutAdoptante,
+          email: correo,
+          telefono,
+          region,
+          direccion: direccionAdoptante,
+          rol: 'adoptante'
+        };
+
         if (data.token) {
           localStorage.setItem('token', data.token);
         }
-        if (data.usuario) {
-          localStorage.setItem('usuario', JSON.stringify(data.usuario));
-        }
+        localStorage.setItem('usuario', JSON.stringify(data.usuario || usuarioFallback));
 
-        if (data.token) {
-          toast.success('¡Fundación creada con éxito! Ingresando a tu panel...', { id: toastId });
-          setTimeout(() => navigate('/dashboard'), 1500);
-        } else {
-          toast.success('¡Fundación y Administrador creados con éxito! Redirigiendo...', { id: toastId });
-          setTimeout(() => navigate('/login'), 1500);
-        }
+        toast.success('¡Cuenta de adoptante creada con éxito! Configurando preferencias...', { id: toastId });
+        setTimeout(() => navigate('/preferencias-adoptante', { replace: true }), 1500);
+        
       } else {
         const adoptanteData = {
           nombre_completo: `${nombreAdoptante} ${apellidoAdoptante}`,
