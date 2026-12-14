@@ -147,8 +147,10 @@ export default function FichaSolicitud() {
 
   const formatearUrlImagen = useCallback((ruta) => {
     if (!ruta || typeof ruta !== 'string') return '';
-    if (ruta.startsWith('http://') || ruta.startsWith('https://')) return ruta;
-    const limpia = ruta.replace(/\\/g, '/').replace(/^\/+/, '');
+    // Limpia http://localhost:3000 si quedó guardado así en la BD
+    const sinLocalhost = ruta.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, '');
+    if (sinLocalhost.startsWith('http://') || sinLocalhost.startsWith('https://')) return sinLocalhost;
+    const limpia = sinLocalhost.replace(/\\/g, '/').replace(/^\/+/, '');
     return limpia.startsWith('uploads/') ? `${apiBase}/${limpia}` : `${apiBase}/uploads/${limpia}`;
   }, [apiBase]);
 
