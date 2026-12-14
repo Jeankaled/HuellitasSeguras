@@ -47,7 +47,7 @@ CREATE TABLE Adoptantes (
   password_hash VARCHAR(255) NOT NULL, 
   telefono VARCHAR(20),
   direccion VARCHAR(255),
-  region VARCHAR(100),S
+  region VARCHAR(100),
   estado_verificacion_contacto BOOLEAN DEFAULT FALSE,
   preferencia_mascota VARCHAR(50),
   foto_perfil VARCHAR(255)
