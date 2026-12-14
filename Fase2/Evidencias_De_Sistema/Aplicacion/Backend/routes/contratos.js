@@ -381,10 +381,17 @@ router.post('/:id/enviar', async (req, res) => {
         }
 
         const contratoRes = await db.query(
-            `SELECT c.*, a.nombre AS nombre_animal, ad.email AS correo_adoptante, ad.nombre_completo AS nombre_adoptante
+            `SELECT c.*,
+                    a.nombre AS nombre_animal,
+                    ad.email AS correo_adoptante,
+                    ad.nombre_completo AS nombre_adoptante,
+                    r.nombre_organizacion AS nombre_refugio,
+                    r.color_principal,
+                    r.email_contacto
              FROM Contratos_Adopcion c
              LEFT JOIN Animales a ON c.animal_id = a.id
              LEFT JOIN Adoptantes ad ON c.adoptante_id = ad.id
+             LEFT JOIN Refugios r ON c.refugio_id = r.id
              WHERE c.id = $1 AND c.refugio_id = $2`,
             [id, refugio_id]
         );
@@ -440,16 +447,34 @@ router.post('/:id/enviar', async (req, res) => {
 
         try {
             if (process.env.EMAIL_USER && process.env.EMAIL_PASS && contrato.correo_adoptante) {
+                const nombreRefugio =
+                    contrato.nombre_organizacion ||
+                    contrato.nombre_refugio ||
+                    contrato.nombre_fundacion ||
+                    'Huellita Segura';
+
+                const remitente =
+                    nombreRefugio !== 'Huellita Segura'
+                        ? `"${nombreRefugio} (Huellita Segura)" <${process.env.EMAIL_USER}>`
+                        : `"Huellita Segura" <${process.env.EMAIL_USER}>`;
+
+                const colorAcento = contrato.color_principal || '#F9A8D4';
+
                 await transporter.sendMail({
-                    from: `"Huellita Segura" <${process.env.EMAIL_USER}>`,
+                    from: remitente,
+                    ...(contrato.email_contacto ? { replyTo: contrato.email_contacto } : {}),
                     to: contrato.correo_adoptante,
-                    subject: `¡Tu contrato de adopción para ${contrato.nombre_animal} está listo! 🐾`,
+                    subject: `¡Tu contrato de adopción para ${contrato.nombre_animal} está listo! — ${nombreRefugio} 🐾`,
                     html: `
-                        <div style="font-family: Arial, sans-serif; color: #334155;">
-                            <h2>Hola, ${contrato.nombre_adoptante}</h2>
-                            <p>La fundación ha enviado tu <strong>Contrato de Adopción Responsable</strong> para <strong>${contrato.nombre_animal}</strong>.</p>
-                            <p>Tu código de verificación de firma (OTP) es: <strong style="font-size: 18px; letter-spacing: 2px;">${codigoOtp}</strong></p>
-                            <p>Ingresa a tu cuenta en Huellita Segura para revisarlo y firmarlo digitalmente.</p>
+                        <div style="font-family: Arial, sans-serif; color: #334155; max-width: 600px; line-height: 1.6;">
+                            <h2 style="color: #1e293b;">¡Hola, ${contrato.nombre_adoptante}!</h2>
+                            <p>En <strong>${nombreRefugio}</strong> estamos muy felices de dar este gran paso contigo. Ya enviamos tu <strong>Contrato de Adopción Responsable</strong> para <strong>${contrato.nombre_animal}</strong>.</p>
+                            <div style="margin: 20px 0; padding: 16px; background-color: #f8fafc; border-left: 4px solid ${colorAcento}; border-radius: 8px; text-align: center;">
+                                <p style="margin: 0 0 6px 0; font-size: 13px; color: #64748b;">Tu código de verificación de firma electrónica (OTP) es:</p>
+                                <strong style="font-size: 24px; letter-spacing: 4px; color: #0f172a;">${codigoOtp}</strong>
+                            </div>
+                            <p>Ingresa a tu cuenta en <strong>Huellita Segura</strong> para revisar el documento completo y firmarlo digitalmente.</p>
+                            <p>Con cariño,<br><strong>El equipo de ${nombreRefugio}</strong></p>
                         </div>
                     `
                 });
@@ -476,10 +501,18 @@ router.post('/:id/solicitar-otp', async (req, res) => {
         }
 
         const contratoRes = await db.query(
-            `SELECT c.id, c.estado_firma, ad.email, ad.nombre_completo, a.nombre AS nombre_animal
+            `SELECT c.id,
+                    c.estado_firma,
+                    ad.email,
+                    ad.nombre_completo,
+                    a.nombre AS nombre_animal,
+                    r.nombre_organizacion AS nombre_refugio,
+                    r.color_principal,
+                    r.email_contacto
              FROM Contratos_Adopcion c
              JOIN Adoptantes ad ON c.adoptante_id = ad.id
              JOIN Animales a ON c.animal_id = a.id
+             LEFT JOIN Refugios r ON c.refugio_id = r.id
              WHERE c.id = $1 AND c.adoptante_id = $2`,
             [id, req.usuario.id]
         );
@@ -499,17 +532,29 @@ router.post('/:id/solicitar-otp', async (req, res) => {
         const nuevoOtp = String(Math.floor(100000 + Math.random() * 900000));
         await db.query('UPDATE Contratos_Adopcion SET codigo_otp_firma = $1 WHERE id = $2', [nuevoOtp, id]);
 
-        const { email, nombre_completo, nombre_animal } = contratoRes.rows[0];
+        const { email, nombre_completo, nombre_animal, nombre_refugio, color_principal, email_contacto } = contratoRes.rows[0];
+        const nombreFundacion = nombre_refugio || 'Huellita Segura';
+        const remitente =
+            nombreFundacion !== 'Huellita Segura'
+                ? `"${nombreFundacion} (Huellita Segura)" <${process.env.EMAIL_USER}>`
+                : `"Huellita Segura" <${process.env.EMAIL_USER}>`;
+        const colorAcento = color_principal || '#F9A8D4';
+
         if (process.env.EMAIL_USER && process.env.EMAIL_PASS) {
             await transporter.sendMail({
-                from: `"Huellita Segura" <${process.env.EMAIL_USER}>`,
+                from: remitente,
+                ...(email_contacto ? { replyTo: email_contacto } : {}),
                 to: email,
-                subject: `Código de verificación para firmar contrato (${nombre_animal})`,
+                subject: `Código de verificación para firmar contrato (${nombre_animal}) — ${nombreFundacion}`,
                 html: `
-                    <div style="font-family: Arial, sans-serif; color: #334155;">
-                        <h3>Hola, ${nombre_completo}</h3>
-                        <p>Usa el siguiente código de un solo uso (OTP) para validar tu firma electrónica en el contrato de <strong>${nombre_animal}</strong>:</p>
-                        <p style="font-size: 24px; font-weight: bold; letter-spacing: 4px; color: #0f172a;">${nuevoOtp}</p>
+                    <div style="font-family: Arial, sans-serif; color: #334155; max-width: 600px; line-height: 1.6;">
+                        <h3 style="color: #1e293b;">¡Hola, ${nombre_completo}!</h3>
+                        <p>Usa el siguiente código de un solo uso (OTP) para validar tu firma electrónica en el contrato de adopción de <strong>${nombre_animal}</strong> con <strong>${nombreFundacion}</strong>:</p>
+                        <div style="margin: 20px 0; padding: 16px; background-color: #f8fafc; border-left: 4px solid ${colorAcento}; border-radius: 8px; text-align: center;">
+                            <p style="margin: 0 0 6px 0; font-size: 13px; color: #64748b;">Código de verificación (OTP):</p>
+                            <strong style="font-size: 24px; letter-spacing: 4px; color: #0f172a;">${nuevoOtp}</strong>
+                        </div>
+                        <p>Con cariño,<br><strong>El equipo de ${nombreFundacion}</strong></p>
                     </div>
                 `
             });
