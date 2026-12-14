@@ -30,6 +30,41 @@ const hexARgba = (hex, alpha = 1) => {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 };
 
+// Limpia y extrae rutas desde arrays JS, JSON ("[...]"), arrays PostgreSQL ("{...}") o texto con comas
+const extraerListaRutas = (origen) => {
+  const limpiar = (valor) =>
+    String(valor || '')
+      .trim()
+      .replace(/^["'{}]+|["'{}]+$/g, '')
+      .trim();
+
+  if (!origen) return [];
+  if (Array.isArray(origen)) return origen.map(limpiar).filter(Boolean);
+
+  if (typeof origen === 'string') {
+    const texto = origen.trim();
+    if (!texto || texto === '[]' || texto === '{}') return [];
+
+    if (texto.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(texto);
+        if (Array.isArray(parsed)) return parsed.map(limpiar).filter(Boolean);
+      } catch {
+        // continúa al parseo manual
+      }
+    }
+
+    const sinLlaves =
+      texto.startsWith('{') && texto.endsWith('}')
+        ? texto.slice(1, -1)
+        : texto;
+
+    return sinLlaves.split(',').map(limpiar).filter(Boolean);
+  }
+
+  return [];
+};
+
 export default function FichaSolicitud() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -147,8 +182,10 @@ export default function FichaSolicitud() {
 
   const formatearUrlImagen = useCallback((ruta) => {
     if (!ruta || typeof ruta !== 'string') return '';
-    if (ruta.startsWith('http://') || ruta.startsWith('https://')) return ruta;
-    const limpia = ruta.replace(/\\/g, '/').replace(/^\/+/, '');
+    const sinComillas = ruta.trim().replace(/^["'{}]+|["'{}]+$/g, '').trim();
+    if (!sinComillas) return '';
+    if (sinComillas.startsWith('http://') || sinComillas.startsWith('https://')) return sinComillas;
+    const limpia = sinComillas.replace(/\\/g, '/').replace(/^\/+/, '');
     return limpia.startsWith('uploads/') ? `${apiBase}/${limpia}` : `${apiBase}/uploads/${limpia}`;
   }, [apiBase]);
 
@@ -228,21 +265,21 @@ export default function FichaSolicitud() {
 
   // Emitir contrato digital y enviar OTP al correo del adoptante
   const handleEmitirContrato = async () => {
-  try {
-    setEmitiendo(true);
-    if (contratoBorrador && contrato?.id) {
-      await enviarContrato(contrato.id);
-    } else {
-      await emitirContrato(solicitud.id);
+    try {
+      setEmitiendo(true);
+      if (contratoBorrador && contrato?.id) {
+        await enviarContrato(contrato.id);
+      } else {
+        await emitirContrato(solicitud.id);
+      }
+      await consultarContrato(solicitud.id, true);
+    } catch (error) {
+      console.error('Error al enviar contrato:', error);
+      alert(error.message || 'No se pudo enviar el contrato al adoptante');
+    } finally {
+      setEmitiendo(false);
     }
-    await consultarContrato(solicitud.id, true);
-  } catch (error) {
-    console.error('Error al enviar contrato:', error);
-    alert(error.message || 'No se pudo enviar el contrato al adoptante');
-  } finally {
-    setEmitiendo(false);
-  }
-};
+  };
 
   useEffect(() => {
     const cargarFicha = async () => {
@@ -344,18 +381,9 @@ export default function FichaSolicitud() {
 
         // 1) Fotos del hogar (Etapa 2, hasta 5 fotos) -> foto_domicilio_url
         const rawFotosHogar = post.foto_domicilio_url || post.fotos_hogar || null;
-        let listaFotosHogar = [];
-        if (Array.isArray(rawFotosHogar)) {
-          listaFotosHogar = rawFotosHogar;
-        } else if (typeof rawFotosHogar === 'string' && rawFotosHogar.trim() !== '') {
-          try {
-            const parsedHogar = JSON.parse(rawFotosHogar);
-            listaFotosHogar = Array.isArray(parsedHogar) ? parsedHogar : [rawFotosHogar];
-          } catch {
-            listaFotosHogar = rawFotosHogar.split(',').map((f) => f.trim()).filter(Boolean);
-          }
-        }
-        const urlsFotosHogarFormateadas = listaFotosHogar.map(formatearUrlImagen).filter(Boolean);
+        const urlsFotosHogarFormateadas = extraerListaRutas(rawFotosHogar)
+          .map(formatearUrlImagen)
+          .filter(Boolean);
 
         // 2) Documentos legales (Etapa 3, archivos únicos separados)
         const urlCedula = post.foto_cedula_url ? formatearUrlImagen(post.foto_cedula_url) : null;
@@ -438,23 +466,11 @@ export default function FichaSolicitud() {
   }, [id, navigate, apiBase, formatearUrlImagen, consultarContrato]);
 
   // Extrae hasta 5 fotos del hogar desde solicitud.foto_domicilio_url
-  const fotosHogar = (() => {
-    const origen = solicitud?.foto_domicilio_url || solicitud?.fotos_hogar;
-    let lista = [];
-
-    if (Array.isArray(origen)) {
-      lista = origen;
-    } else if (typeof origen === 'string' && origen.trim() !== '') {
-      try {
-        const parsed = JSON.parse(origen);
-        lista = Array.isArray(parsed) ? parsed : [origen];
-      } catch {
-        lista = origen.split(',').map((f) => f.trim()).filter(Boolean);
-      }
-    }
-
-    return lista.map(formatearUrlImagen).filter(Boolean);
-  })();
+  const fotosHogar = extraerListaRutas(
+    solicitud?.foto_domicilio_url || solicitud?.fotos_hogar
+  )
+    .map(formatearUrlImagen)
+    .filter(Boolean);
 
   // Agregar horario disponible en backend
   const handleAgregarHorario = async () => {
