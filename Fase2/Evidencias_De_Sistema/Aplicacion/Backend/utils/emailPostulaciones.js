@@ -7,6 +7,13 @@ const escaparHtml = (texto = '') =>
         .replace(/>/g, '&gt;')
         .replace(/"/g, '&quot;');
 
+const normalizarTexto = (texto = '') =>
+    String(texto)
+        .trim()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '');
+
 const generarCorreoPostulacion = ({
     estado,
     nombreAdoptante,
@@ -18,7 +25,7 @@ const generarCorreoPostulacion = ({
     motivo
 }) => {
     const colorBoton = colorPrincipal || '#F9A8D4';
-    const estadoNormalizado = (estado || '').trim().toLowerCase();
+    const estadoNormalizado = normalizarTexto(estado);
     const notaRechazo = String(motivoRechazo || motivo || '').trim();
 
     const botonHtml = `
@@ -35,7 +42,8 @@ const generarCorreoPostulacion = ({
         </div>
     `;
 
-    if (estadoNormalizado === 'en evaluación' || estadoNormalizado === 'en evaluacion') {
+    // 1. En Evaluación
+    if (estadoNormalizado === 'en evaluacion') {
         return {
             subject: `Tu postulación por ${nombreMascota} está En Evaluación — ${nombreRefugio}`,
             html: envolverHtml(`
@@ -49,6 +57,23 @@ const generarCorreoPostulacion = ({
         };
     }
 
+    // 2. Revisión de Documentos
+    if (estadoNormalizado.includes('documento')) {
+        return {
+            subject: `Estamos revisando tus documentos por ${nombreMascota} — ${nombreRefugio}`,
+            html: envolverHtml(`
+                <p>¡Hola, <strong>${nombreAdoptante}</strong>!</p>
+                <p>¡Tu proceso sigue avanzando súper bien! Queremos contarte que tu postulación para adoptar a <strong>${nombreMascota}</strong> pasó a la etapa de <strong>Revisión de Documentos</strong>.</p>
+                <p>En este momento nuestro equipo está verificando con mucha dedicación los antecedentes y respaldos de tu solicitud. Este paso es fundamental para garantizar un proceso transparente, seguro y alineado con la tenencia responsable, pensando siempre en el bienestar de <strong>${nombreMascota}</strong>.</p>
+                <p>Agradecemos muchísimo tu disposición y compromiso en cada etapa. En cuanto finalicemos esta validación, te avisaremos de inmediato para dar el siguiente paso.</p>
+                ${botonHtml}
+                <p>Si necesitas complementar algún documento o tienes cualquier consulta, puedes responder directamente a este correo y te ayudaremos felices.</p>
+                <p>Con cariño,<br><strong>El equipo de ${nombreRefugio}</strong></p>
+            `)
+        };
+    }
+
+    // 3. Entrevista / Visita
     if (estadoNormalizado.includes('entrevista') || estadoNormalizado.includes('visita')) {
         return {
             subject: `¡Estás a un paso de conocer a ${nombreMascota}! — ${nombreRefugio}`,
@@ -63,6 +88,22 @@ const generarCorreoPostulacion = ({
         };
     }
 
+    // 4. Cierre y Contrato
+    if (estadoNormalizado.includes('cierre') || estadoNormalizado.includes('contrato')) {
+        return {
+            subject: `¡Recta final por ${nombreMascota}! Etapa de Cierre y Contrato — ${nombreRefugio}`,
+            html: envolverHtml(`
+                <p>¡Hola, <strong>${nombreAdoptante}</strong>!</p>
+                <p>¡Qué emoción contarte esto! Tu postulación para darle un hogar a <strong>${nombreMascota}</strong> ha llegado a la etapa de <strong>Cierre y Contrato</strong>. Estás a solo un paso de hacer oficial esta nueva historia juntos.</p>
+                <p>En esta fase finalizaremos la firma del compromiso y contrato de adopción responsable, y coordinaremos contigo todos los detalles prácticos para el gran día en que <strong>${nombreMascota}</strong> llegue a su nuevo hogar. Gracias por la paciencia, el cariño y la seriedad con la que has vivido todo este proceso.</p>
+                ${botonHtml}
+                <p>Si tienes dudas sobre el contrato, los cuidados iniciales o la coordinación de entrega, responde directamente a este correo y estaremos felices de acompañarte.</p>
+                <p>¡Ya casi se conocen para siempre!<br><strong>El equipo de ${nombreRefugio}</strong></p>
+            `)
+        };
+    }
+
+    // 5. Aprobada
     if (estadoNormalizado === 'aprobada') {
         return {
             subject: `¡Felicidades! Tu adopción de ${nombreMascota} fue APROBADA`,
@@ -77,6 +118,7 @@ const generarCorreoPostulacion = ({
         };
     }
 
+    // 6. Rechazada / No seleccionada
     if (estadoNormalizado.includes('rechazada') || estadoNormalizado.includes('no seleccionada')) {
         const bloqueMotivoHtml = notaRechazo
             ? `
@@ -106,11 +148,13 @@ const generarCorreoPostulacion = ({
         };
     }
 
+    // Fallback por si a futuro agregan otra etapa
     return {
         subject: `Actualización de tu postulación por ${nombreMascota} — ${nombreRefugio}`,
         html: envolverHtml(`
             <p>¡Hola, <strong>${nombreAdoptante}</strong>!</p>
-            <p><strong>${nombreRefugio}</strong> ha actualizado tu postulación por <strong>${nombreMascota}</strong> a la etapa: <strong>${estado}</strong>.</p>
+            <p>Queremos contarte que en <strong>${nombreRefugio}</strong> hemos actualizado el estado de tu postulación por <strong>${nombreMascota}</strong> a la etapa: <strong>${escaparHtml(estado)}</strong>.</p>
+            <p>Puedes ingresar a la plataforma en cualquier momento para revisar los detalles y seguir de cerca el avance de tu proceso de adopción.</p>
             ${botonHtml}
             <p>Si tienes dudas, puedes responder directamente a este correo para contactar al refugio.</p>
             <p>Con cariño,<br><strong>El equipo de ${nombreRefugio}</strong></p>
